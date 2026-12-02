@@ -130,7 +130,7 @@ abstract class PagerViewer(
 
     init {
         pager.isVisible = false // Don't layout the pager yet
-        pager.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        pager.layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         root.addView(pager)
         pager.isFocusable = false
         pager.offscreenPageLimit = 1
