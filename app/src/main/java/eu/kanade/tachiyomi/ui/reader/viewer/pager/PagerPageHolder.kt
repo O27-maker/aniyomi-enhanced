@@ -65,6 +65,12 @@ class PagerPageHolder(
      */
     private var loadJob: Job? = null
 
+    /**
+     * READY is replayed when a pager holder is reattached. Do not stream and decode
+     * the same page again if its existing image request/view is still alive.
+     */
+    private var imageRequestStartedForReadyState = false
+
     private var disposed = false
 
     init {
@@ -139,16 +145,31 @@ class PagerPageHolder(
             }
             page.statusFlow.collectLatest { state ->
                 when (state) {
-                    Page.State.QUEUE -> setQueued()
-                    Page.State.LOAD_PAGE -> setLoading()
+                    Page.State.QUEUE -> {
+                        imageRequestStartedForReadyState = false
+                        setQueued()
+                    }
+                    Page.State.LOAD_PAGE -> {
+                        imageRequestStartedForReadyState = false
+                        setLoading()
+                    }
                     Page.State.DOWNLOAD_IMAGE -> {
+                        imageRequestStartedForReadyState = false
                         setDownloading()
                         page.progressFlow.collectLatest { value ->
                             progressIndicator?.setProgress(value)
                         }
                     }
-                    Page.State.READY -> setImage()
-                    Page.State.ERROR -> setError()
+                    Page.State.READY -> {
+                        if (!imageRequestStartedForReadyState) {
+                            imageRequestStartedForReadyState = true
+                            setImage()
+                        }
+                    }
+                    Page.State.ERROR -> {
+                        imageRequestStartedForReadyState = false
+                        setError()
+                    }
                 }
             }
         }
@@ -187,7 +208,10 @@ class PagerPageHolder(
     private suspend fun setImage() {
         progressIndicator?.setProgress(0)
 
-        val streamFn = page.stream ?: return
+        val streamFn = page.stream ?: run {
+            imageRequestStartedForReadyState = false
+            return
+        }
 
         try {
             val (source, isAnimated, background) = withIOContext {
@@ -220,8 +244,10 @@ class PagerPageHolder(
                 removeErrorLayout()
             }
         } catch (e: CancellationException) {
+            imageRequestStartedForReadyState = false
             throw e
         } catch (e: Throwable) {
+            imageRequestStartedForReadyState = false
             logcat(LogPriority.ERROR, e)
             withUIContext {
                 if (disposed) return@withUIContext
