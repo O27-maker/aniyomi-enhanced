@@ -206,7 +206,15 @@ class WebtoonPageHolder(
     private suspend fun setImage(expectedPage: ReaderPage) {
         progressIndicator.setProgress(0)
 
-        val streamFn = expectedPage.stream ?: return
+        val streamFn = expectedPage.stream
+        if (streamFn == null) {
+            // READY without a stream must not leave the page's loading indicator spinning forever.
+            logcat(LogPriority.ERROR) { "Page ${expectedPage.number} reached READY without an image stream" }
+            withUIContext {
+                if (this@WebtoonPageHolder.page === expectedPage) setError()
+            }
+            return
+        }
 
         try {
             val (source, isAnimated) = withIOContext {
