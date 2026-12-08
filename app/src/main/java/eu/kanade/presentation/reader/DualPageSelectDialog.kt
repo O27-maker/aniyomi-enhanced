@@ -27,7 +27,9 @@ fun DualPageSelectDialog(
     onDismissRequest: () -> Unit,
     onApply: (Int) -> Unit,
 ) {
-    var selection by remember(selectedMode) { mutableStateOf(selectedMode.coerceIn(0, 1)) }
+    var selection by remember(selectedMode) {
+        mutableStateOf(if (selectedMode in 0..1) selectedMode else 2)
+    }
 
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
         ModeSelectionDialog(onApply = { onApply(selection) }) {
@@ -36,6 +38,12 @@ fun DualPageSelectDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Dual-page", style = MaterialTheme.typography.titleLarge)
+                TextButton(
+                    onClick = { selection = 2 },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (selection == 2) "✓  Single Page" else "Single Page")
+                }
                 TextButton(
                     onClick = { selection = 0 },
                     modifier = Modifier.fillMaxWidth(),
