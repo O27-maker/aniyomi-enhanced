@@ -117,7 +117,7 @@ class ReaderPreferences(
         false,
     )
 
-    fun dualPageMode() = preferenceStore.getInt("pref_dual_page_mode", 0)
+    fun dualPageMode() = preferenceStore.getInt("pref_dual_page_mode", 2)
 
     fun dualPageSplitLeftWidth() = preferenceStore.getInt("pref_dual_page_split_left_width", 50)
 
