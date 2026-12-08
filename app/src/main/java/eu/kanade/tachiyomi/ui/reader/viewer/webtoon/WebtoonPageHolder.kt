@@ -90,6 +90,13 @@ class WebtoonPageHolder(
      * Binds the given [page] with this view holder, subscribing to its state.
      */
     fun bind(page: ReaderPage) {
+        // RecyclerView may issue a redundant bind for the same still-active page. Keep its
+        // existing status collector and decoded image instead of cancelling and loading it again.
+        if (this.page === page && loadJob?.isActive == true) {
+            refreshLayoutParams()
+            return
+        }
+
         // A holder can be rebound while still attached, without passing through recycle().
         // Release the previous page's image and controls before exposing the new identity.
         this.page?.takeIf { it !== page }?.let { previousPage ->
