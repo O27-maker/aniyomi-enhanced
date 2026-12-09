@@ -280,7 +280,9 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             if (projection != null) {
                 val position = when (val identity = view.item) {
                     is SpreadAdapterItemMapper.Unit<*> ->
-                        projection.units.indexOfFirst { candidate -> SpreadAdapterItemMapper.sameSourceIdentity(identity, candidate) }
+                        projection.units.indexOfFirst { candidate ->
+                            SpreadAdapterItemMapper.sameSourceIdentity(identity, candidate)
+                        }
                     is PagerPageHolder -> -1 // Recreate source holders inside their SpreadFrame.
                     else -> {
                         val sourceIndex = items.indexOfFirst { it === identity }
