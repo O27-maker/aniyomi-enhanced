@@ -220,6 +220,7 @@ abstract class PagerViewer(
         config.spreadLayoutChangedListener = null
         spreadPageOrientationChangedListener = null
         activeSpreadProjection = null
+        spreadPageOrientations.clear()
         config.imagePropertyChangedListener = null
         config.navigationModeChangedListener = null
 
