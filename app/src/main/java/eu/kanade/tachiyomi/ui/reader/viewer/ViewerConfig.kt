@@ -53,11 +53,18 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
         protected set
 
     init {
+        // The current value is already loaded synchronously above. Ignore the initial
+        // flow emission so a newly created WebtoonViewer cannot recreate its Activity
+        // immediately after installing the presentation-mode listener.
         readerPreferences.dualPageMode()
-            .register(
-                { dualPagePresentationMode = DualPagePresentationMode.fromPreference(it) },
-                { dualPagePresentationModeChangedListener?.invoke(dualPagePresentationMode) },
-            )
+            .changes()
+            .drop(1)
+            .distinctUntilChanged()
+            .onEach {
+                dualPagePresentationMode = DualPagePresentationMode.fromPreference(it)
+                dualPagePresentationModeChangedListener?.invoke(dualPagePresentationMode)
+            }
+            .launchIn(scope)
 
         readerPreferences.readWithLongTap()
             .register({ longTapEnabled = it })
