@@ -78,6 +78,9 @@ class WebtoonPageHolder(
      */
     private var loadJob: Job? = null
 
+    /** Prevent repeated READY emissions from restarting the same image stream/decode. */
+    private var imageRequestStartedForReadyState = false
+
     init {
         refreshLayoutParams()
 
@@ -99,6 +102,9 @@ class WebtoonPageHolder(
             refreshLayoutParams()
             return
         }
+
+        // This is a new binding (the redundant same-page/active-job case returned above).
+        imageRequestStartedForReadyState = false
 
         // A holder can be rebound while still attached, without passing through recycle().
         // Release the previous page's image and controls before exposing the new identity.
@@ -141,6 +147,7 @@ class WebtoonPageHolder(
         page?.let { current -> frame.captureZoomState()?.let { viewer.savePageZoomState(current, it) } }
         // Clear the page identity before cancellation so stale retry actions cannot target it.
         page = null
+        imageRequestStartedForReadyState = false
         loadJob?.cancel()
         loadJob = null
 
@@ -184,16 +191,31 @@ class WebtoonPageHolder(
                 // Ignore any status emission from a page that no longer owns this holder.
                 if (this@WebtoonPageHolder.page !== page) return@collectLatest
                 when (state) {
-                    Page.State.QUEUE -> setQueued()
-                    Page.State.LOAD_PAGE -> setLoading()
+                    Page.State.QUEUE -> {
+                        imageRequestStartedForReadyState = false
+                        setQueued()
+                    }
+                    Page.State.LOAD_PAGE -> {
+                        imageRequestStartedForReadyState = false
+                        setLoading()
+                    }
                     Page.State.DOWNLOAD_IMAGE -> {
+                        imageRequestStartedForReadyState = false
                         setDownloading()
                         page.progressFlow.collectLatest { value ->
                             if (this@WebtoonPageHolder.page === page) progressIndicator.setProgress(value)
                         }
                     }
-                    Page.State.READY -> setImage(page)
-                    Page.State.ERROR -> setError()
+                    Page.State.READY -> {
+                        if (!imageRequestStartedForReadyState) {
+                            imageRequestStartedForReadyState = true
+                            setImage(page)
+                        }
+                    }
+                    Page.State.ERROR -> {
+                        imageRequestStartedForReadyState = false
+                        setError()
+                    }
                 }
             }
         }
@@ -237,6 +259,7 @@ class WebtoonPageHolder(
 
         val streamFn = expectedPage.stream
         if (streamFn == null) {
+            imageRequestStartedForReadyState = false
             logcat(LogPriority.ERROR) {
                 "LongStrip READY page=${expectedPage.number} has null stream"
             }
@@ -278,9 +301,11 @@ class WebtoonPageHolder(
                 removeErrorLayout()
             }
         } catch (e: CancellationException) {
-            // Recycling or rebinding cancels this load; cancellation is not an image failure.
+            // A later status emission may deliver READY again after collectLatest cancels this work.
+            imageRequestStartedForReadyState = false
             throw e
         } catch (e: Throwable) {
+            imageRequestStartedForReadyState = false
             logcat(LogPriority.ERROR, e)
             withUIContext {
                 if (this@WebtoonPageHolder.page === expectedPage) setError()
@@ -322,6 +347,7 @@ class WebtoonPageHolder(
      * Called when the page has an error.
      */
     private fun setError() {
+        imageRequestStartedForReadyState = false
         progressContainer.isVisible = false
         initErrorLayout()
     }
