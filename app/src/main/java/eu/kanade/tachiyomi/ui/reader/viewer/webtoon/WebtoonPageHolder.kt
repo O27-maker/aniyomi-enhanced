@@ -78,9 +78,6 @@ class WebtoonPageHolder(
      */
     private var loadJob: Job? = null
 
-    /** Prevent repeated READY emissions from restarting the same image stream/decode. */
-    private var imageRequestStartedForReadyState = false
-
     init {
         refreshLayoutParams()
 
@@ -93,19 +90,6 @@ class WebtoonPageHolder(
      * Binds the given [page] with this view holder, subscribing to its state.
      */
     fun bind(page: ReaderPage) {
-        logcat(LogPriority.DEBUG) {
-            "LongStrip bind page=${page.number} same=${this.page === page} jobActive=${loadJob?.isActive}"
-        }
-        // RecyclerView may issue a redundant bind for the same still-active page. Keep its
-        // existing status collector and decoded image instead of cancelling and loading it again.
-        if (this.page === page && loadJob?.isActive == true) {
-            refreshLayoutParams()
-            return
-        }
-
-        // This is a new binding (the redundant same-page/active-job case returned above).
-        imageRequestStartedForReadyState = false
-
         // A holder can be rebound while still attached, without passing through recycle().
         // Release the previous page's image and controls before exposing the new identity.
         this.page?.takeIf { it !== page }?.let { previousPage ->
@@ -147,7 +131,6 @@ class WebtoonPageHolder(
         page?.let { current -> frame.captureZoomState()?.let { viewer.savePageZoomState(current, it) } }
         // Clear the page identity before cancellation so stale retry actions cannot target it.
         page = null
-        imageRequestStartedForReadyState = false
         loadJob?.cancel()
         loadJob = null
 
@@ -169,53 +152,22 @@ class WebtoonPageHolder(
         val loader = page.chapter.pageLoader ?: return
         supervisorScope {
             launchIO {
-                logcat(LogPriority.DEBUG) {
-                    "LongStrip loader start page=${page.number}"
-                }
-                try {
-                    loader.loadPage(page)
-                    logcat(LogPriority.DEBUG) {
-                        "LongStrip loader finished page=${page.number} status=${page.status}"
-                    }
-                } catch (e: Throwable) {
-                    logcat(LogPriority.ERROR, e) {
-                        "LongStrip loader failed page=${page.number}"
-                    }
-                    throw e
-                }
+                loader.loadPage(page)
             }
             page.statusFlow.collectLatest { state ->
-                logcat(LogPriority.DEBUG) {
-                    "LongStrip status page=${page.number} state=$state ownsHolder=${this@WebtoonPageHolder.page === page}"
-                }
                 // Ignore any status emission from a page that no longer owns this holder.
                 if (this@WebtoonPageHolder.page !== page) return@collectLatest
                 when (state) {
-                    Page.State.QUEUE -> {
-                        imageRequestStartedForReadyState = false
-                        setQueued()
-                    }
-                    Page.State.LOAD_PAGE -> {
-                        imageRequestStartedForReadyState = false
-                        setLoading()
-                    }
+                    Page.State.QUEUE -> setQueued()
+                    Page.State.LOAD_PAGE -> setLoading()
                     Page.State.DOWNLOAD_IMAGE -> {
-                        imageRequestStartedForReadyState = false
                         setDownloading()
                         page.progressFlow.collectLatest { value ->
                             if (this@WebtoonPageHolder.page === page) progressIndicator.setProgress(value)
                         }
                     }
-                    Page.State.READY -> {
-                        if (!imageRequestStartedForReadyState) {
-                            imageRequestStartedForReadyState = true
-                            setImage(page)
-                        }
-                    }
-                    Page.State.ERROR -> {
-                        imageRequestStartedForReadyState = false
-                        setError()
-                    }
+                    Page.State.READY -> setImage(page)
+                    Page.State.ERROR -> setError()
                 }
             }
         }
@@ -252,42 +204,17 @@ class WebtoonPageHolder(
      * Called when the page is ready.
      */
     private suspend fun setImage(expectedPage: ReaderPage) {
-        logcat(LogPriority.DEBUG) {
-            "LongStrip setImage begin page=${expectedPage.number} ownsHolder=${this.page === expectedPage}"
-        }
         progressIndicator.setProgress(0)
 
-        val streamFn = expectedPage.stream
-        if (streamFn == null) {
-            logcat(LogPriority.ERROR) {
-                "LongStrip READY page=${expectedPage.number} has null stream"
-            }
-            // READY without a stream must not leave the page's loading indicator spinning forever.
-            logcat(LogPriority.ERROR) {
-                "Page ${expectedPage.number} reached READY without an image stream"
-            }
-            withUIContext {
-                if (this@WebtoonPageHolder.page === expectedPage) {
-                    imageRequestStartedForReadyState = false
-                    setError()
-                }
-            }
-            return
-        }
+        val streamFn = expectedPage.stream ?: return
 
         try {
             val (source, isAnimated) = withIOContext {
                 val source = streamFn().use { process(Buffer().readFrom(it)) }
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
-                logcat(LogPriority.DEBUG) {
-                    "LongStrip stream processed page=${expectedPage.number} animated=$isAnimated"
-                }
                 Pair(source, isAnimated)
             }
             withUIContext {
-                logcat(LogPriority.DEBUG) {
-                    "LongStrip applying image page=${expectedPage.number} ownsHolder=${this@WebtoonPageHolder.page === expectedPage}"
-                }
                 // A holder may be recycled and rebound while image processing is running
                 // off the UI thread. Never let an old page replace the newly bound image.
                 if (this@WebtoonPageHolder.page !== expectedPage) return@withUIContext
@@ -303,18 +230,12 @@ class WebtoonPageHolder(
                 removeErrorLayout()
             }
         } catch (e: CancellationException) {
-            // Only the page that started this operation may reset its READY request flag.
-            if (this@WebtoonPageHolder.page === expectedPage) {
-                imageRequestStartedForReadyState = false
-            }
+            // Recycling or rebinding cancels this load; cancellation is not an image failure.
             throw e
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)
             withUIContext {
-                if (this@WebtoonPageHolder.page === expectedPage) {
-                    imageRequestStartedForReadyState = false
-                    setError()
-                }
+                if (this@WebtoonPageHolder.page === expectedPage) setError()
             }
         }
     }
