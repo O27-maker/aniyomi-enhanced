@@ -41,7 +41,9 @@ import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonSubsamplingImageView
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.view.isVisibleOnScreen
 import okio.BufferedSource
+import logcat.LogPriority
 import tachiyomi.core.common.util.system.ImageUtil
+import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -477,6 +479,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         setOnImageEventListener(
             object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
                 override fun onReady() {
+                    logcat(LogPriority.DEBUG) { "LongStrip SSIV ready generation=$requestGeneration current=$imageRequestGeneration size=${sWidth}x$sHeight" }
                     if (imageRequestGeneration == requestGeneration) {
                         setupZoom(config)
                         if (isVisibleOnScreen()) landscapeZoom(true)
@@ -485,6 +488,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 }
 
                 override fun onImageLoadError(e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "LongStrip SSIV decode error generation=$requestGeneration current=$imageRequestGeneration" }
                     if (imageRequestGeneration == requestGeneration) {
                         this@ReaderPageImageView.onImageLoadError()
                     }
@@ -499,25 +503,29 @@ open class ReaderPageImageView @JvmOverloads constructor(
             }
             is BufferedSource -> {
                 if (!isWebtoon || alwaysDecodeLongStripWithSSIV) {
+                    logcat(LogPriority.DEBUG) { "LongStrip using direct SSIV stream decoder" }
                     setHardwareConfig(ImageUtil.canUseHardwareBitmap(data))
                     setImage(ImageSource.inputStream(data.inputStream()))
                     isVisible = true
                     return@apply
                 }
 
+                logcat(LogPriority.DEBUG) { "LongStrip using Coil bitmap decode path" }
                 ImageRequest.Builder(context)
                     .data(data)
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .diskCachePolicy(CachePolicy.DISABLED)
                     .target(
                         onSuccess = { result ->
+                            logcat(LogPriority.DEBUG) { "LongStrip Coil decode success generation=$requestGeneration current=$imageRequestGeneration result=${result::class.simpleName}" }
                             if (imageRequestGeneration == requestGeneration) {
                                 val image = result as BitmapImage
                                 setImage(ImageSource.bitmap(image.bitmap))
                                 isVisible = true
                             }
                         },
-                        onError = {
+                        onError = { result ->
+                            logcat(LogPriority.ERROR, result.throwable) { "LongStrip Coil decode error generation=$requestGeneration current=$imageRequestGeneration" }
                             if (imageRequestGeneration == requestGeneration) {
                                 onImageLoadError()
                             }
