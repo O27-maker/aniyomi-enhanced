@@ -75,6 +75,8 @@ class WebtoonPageHolder(
     /** True when this page occupies one half of a Spread row. */
     private var spreadColumn = false
     private var spreadImageDimensions: Pair<Int, Int>? = null
+    internal var spreadLayoutHeight: Int = WRAP_CONTENT
+        private set
 
     private val scope = MainScope()
 
@@ -110,6 +112,7 @@ class WebtoonPageHolder(
         val imageHeight = (contentWidth.toFloat() * dimensions.second / dimensions.first)
             .toInt()
             .coerceAtLeast(1)
+        spreadLayoutHeight = imageHeight
         val params = itemView.layoutParams ?: return
         if (params.height != imageHeight) {
             params.height = imageHeight
