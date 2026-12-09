@@ -91,8 +91,8 @@ class WebtoonPageHolder(
      */
     fun bind(page: ReaderPage) {
         logcat(LogPriority.DEBUG) {
-                    "LongStrip bind page=${page.number} same=${this.page === page} jobActive=${loadJob?.isActive}"
-                }
+            "LongStrip bind page=${page.number} same=${this.page === page} jobActive=${loadJob?.isActive}"
+        }
         // RecyclerView may issue a redundant bind for the same still-active page. Keep its
         // existing status collector and decoded image instead of cancelling and loading it again.
         if (this.page === page && loadJob?.isActive == true) {
@@ -168,12 +168,12 @@ class WebtoonPageHolder(
                 try {
                     loader.loadPage(page)
                     logcat(LogPriority.DEBUG) {
-                    "LongStrip loader finished page=${page.number} status=${page.status}"
-                }
+                        "LongStrip loader finished page=${page.number} status=${page.status}"
+                    }
                 } catch (e: Throwable) {
                     logcat(LogPriority.ERROR, e) {
-                    "LongStrip loader failed page=${page.number}"
-                }
+                        "LongStrip loader failed page=${page.number}"
+                    }
                     throw e
                 }
             }
@@ -231,8 +231,8 @@ class WebtoonPageHolder(
      */
     private suspend fun setImage(expectedPage: ReaderPage) {
         logcat(LogPriority.DEBUG) {
-                    "LongStrip setImage begin page=${expectedPage.number} ownsHolder=${this.page === expectedPage}"
-                }
+            "LongStrip setImage begin page=${expectedPage.number} ownsHolder=${this.page === expectedPage}"
+        }
         progressIndicator.setProgress(0)
 
         val streamFn = expectedPage.stream
