@@ -64,7 +64,9 @@ abstract class PagerViewer(
             if (!activity.isScrollingThroughPages) {
                 activity.hideMenu()
             }
-            onPageChange(position)
+            if (!suppressPagerSelectionCallbacks) {
+                onPageChange(position)
+            }
         }
 
         override fun onPageScrollStateChanged(state: Int) {
@@ -110,6 +112,13 @@ abstract class PagerViewer(
 
     /** Original source index requested by moveToPage while the pager changes display units. */
     private var pendingSourceSelectionIndex: Int? = null
+
+    /**
+     * Adapter projection changes can synchronously dispatch onPageSelected with an index
+     * from the old presentation. Ignore those transient callbacks and resolve the retained
+     * source-page identity once the new projection and current item are both installed.
+     */
+    private var suppressPagerSelectionCallbacks = false
 
     /** Defer orientation-driven regrouping until an active swipe has fully settled. */
     private var spreadProjectionRebuildPending = false
@@ -508,9 +517,6 @@ abstract class PagerViewer(
         if (projection.units.isEmpty()) return
         if (activeSpreadProjection?.let { sameSpreadUnits(it.units, projection.units) } == true) return
 
-        if (!adapter.setSpreadProjection(projection, this is R2LPagerViewer)) return
-        activeSpreadProjection = projection
-
         val selectedSourceIndex = adapter.items.indexOfFirst { it === selectedItem }
             .takeIf { it >= 0 }
             ?: projection.units.firstOrNull()?.let {
@@ -522,12 +528,20 @@ abstract class PagerViewer(
         val displayIndex = selectedSourceIndex?.let {
             SpreadAdapterNavigationMap.displayIndexForAdapter(projection.units, it)
         } ?: -1
-        if (displayIndex >= 0 && displayIndex != pager.currentItem) {
-            // Projection regrouping is a structural index correction, not a user swipe.
-            // Animating this correction after a drag makes ViewPager snap toward the old index.
-            pager.setCurrentItem(displayIndex, false)
-            onPageChange(displayIndex)
+
+        suppressPagerSelectionCallbacks = true
+        try {
+            if (!adapter.setSpreadProjection(projection, this is R2LPagerViewer)) return
+            activeSpreadProjection = projection
+            if (displayIndex >= 0 && displayIndex != pager.currentItem) {
+                // Projection regrouping is a structural index correction, not a user swipe.
+                pager.setCurrentItem(displayIndex, false)
+            }
+        } finally {
+            suppressPagerSelectionCallbacks = false
         }
+        // Resolve selection only after the adapter and ViewPager agree on the new display index.
+        if (displayIndex >= 0) onPageChange(displayIndex)
     }
 
     private fun sameSpreadUnits(
@@ -558,13 +572,20 @@ abstract class PagerViewer(
         val selectedSourceIndex = currentPage?.let { selected ->
             adapter.items.indexOfFirst { it === selected }
         } ?: -1
-        activeSpreadProjection = null
-        adapter.clearSpreadProjection()
-        if (selectedSourceIndex >= 0 && selectedSourceIndex < adapter.items.size) {
-            if (pager.currentItem != selectedSourceIndex) {
-                pager.setCurrentItem(selectedSourceIndex, false)
+        suppressPagerSelectionCallbacks = true
+        try {
+            activeSpreadProjection = null
+            adapter.clearSpreadProjection()
+            if (selectedSourceIndex >= 0 && selectedSourceIndex < adapter.items.size) {
+                if (pager.currentItem != selectedSourceIndex) {
+                    pager.setCurrentItem(selectedSourceIndex, false)
+                }
             }
+        } finally {
+            suppressPagerSelectionCallbacks = false
         }
+        // Do not let an intermediate adapter notification redefine the active source page.
+        if (selectedSourceIndex >= 0) onSourceIndexSelected(selectedSourceIndex)
     }
 
     /**
