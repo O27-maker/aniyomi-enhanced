@@ -264,7 +264,7 @@ class WebtoonViewer(
 
     /** Create a page holder using the reader theme and the active Spread RecyclerView. */
     internal fun createSpreadPageHolder(): WebtoonPageHolder =
-        adapter.createPageHolder(requireNotNull(spreadRecycler))
+        adapter.createPageHolder(requireNotNull(spreadRecycler), isWebtoon = false)
 
     private fun installSpreadHost(initialSourceIndex: Int?) {
         spreadGeneration++
@@ -274,8 +274,10 @@ class WebtoonViewer(
         host.setItemViewCacheSize(RECYCLER_VIEW_CACHE_SIZE)
         host.itemAnimator = null
         host.isFocusable = false
-        host.doubleTapZoom = config.doubleTapZoom
-        host.pinchZoomEnabled = true
+        // Spread pages use their own SubsamplingScaleImageView/PhotoView gestures.
+        // Scaling the RecyclerView itself distorts row geometry and breaks scrolling.
+        host.doubleTapZoom = false
+        host.pinchZoomEnabled = false
         host.zoomOutDisabled = config.zoomOutDisabled
         host.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         host.layoutManager = manager
