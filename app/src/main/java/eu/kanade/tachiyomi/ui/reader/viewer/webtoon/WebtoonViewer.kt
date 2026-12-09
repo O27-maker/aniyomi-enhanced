@@ -276,7 +276,7 @@ class WebtoonViewer(
         host.isFocusable = false
         host.doubleTapZoom = config.doubleTapZoom
         host.zoomOutDisabled = config.zoomOutDisabled
-        host.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+        host.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         host.layoutManager = manager
         spreadOrientations.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
         spreadPlan = createSpreadPlan()
