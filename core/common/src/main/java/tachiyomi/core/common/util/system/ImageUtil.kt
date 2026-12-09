@@ -127,11 +127,15 @@ object ImageUtil {
      * Classify a page for Spread before the full image view finishes decoding.
      * Very tall strip images are deliberately excluded from portrait pairing.
      */
-    fun isPortraitPageForSpread(imageSource: BufferedSource): Boolean? {
+    fun getImageDimensions(imageSource: BufferedSource): Pair<Int, Int>? {
         val options = extractImageOptions(imageSource)
         val width = options.outWidth
         val height = options.outHeight
-        if (width <= 0 || height <= 0) return null
+        return if (width > 0 && height > 0) width to height else null
+    }
+
+    fun isPortraitPageForSpread(imageSource: BufferedSource): Boolean? {
+        val (width, height) = getImageDimensions(imageSource) ?: return null
         return height > width && height.toFloat() / width <= 2f
     }
 
