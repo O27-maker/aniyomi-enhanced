@@ -233,7 +233,6 @@ class PagerPageHolder(
             withUIContext {
                 // A dispatched UI continuation can race with permanent adapter disposal.
                 if (disposed) return@withUIContext
-                viewer.onSpreadPageOrientationKnown(page, spreadOrientation)
                 setImage(
                     source,
                     isAnimated,
@@ -249,6 +248,9 @@ class PagerPageHolder(
                     pageBackground = background
                 }
                 removeErrorLayout()
+                // The orientation callback may rebuild the projection and dispose this holder.
+                // Start the image request first so regrouping cannot interrupt this bind.
+                viewer.onSpreadPageOrientationKnown(page, spreadOrientation)
             }
         } catch (e: CancellationException) {
             imageRequestStartedForReadyState = false
