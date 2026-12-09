@@ -6,6 +6,7 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import androidx.core.animation.doOnEnd
@@ -52,6 +53,29 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 
     private val listener = GestureListener()
     private val detector = Detector()
+    private val scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                if (!pinchZoomEnabled) return false
+                this@WebtoonRecyclerView.onScale(detector.scaleFactor)
+                return true
+            }
+
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                if (!pinchZoomEnabled) return false
+                this@WebtoonRecyclerView.onScaleBegin()
+                return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                if (pinchZoomEnabled) this@WebtoonRecyclerView.onScaleEnd()
+            }
+        },
+    )
+
+    /** Pinch zoom is enabled only for the experimental Spread host. */
+    var pinchZoomEnabled = false
 
     var doubleTapZoom = true
 
@@ -69,6 +93,7 @@ class WebtoonRecyclerView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (pinchZoomEnabled) scaleDetector.onTouchEvent(e)
         detector.onTouchEvent(e)
         return super.onTouchEvent(e)
     }
