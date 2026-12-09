@@ -124,6 +124,18 @@ object ImageUtil {
     }
 
     /**
+     * Classify a page for Spread before the full image view finishes decoding.
+     * Very tall strip images are deliberately excluded from portrait pairing.
+     */
+    fun isPortraitPageForSpread(imageSource: BufferedSource): Boolean? {
+        val options = extractImageOptions(imageSource)
+        val width = options.outWidth
+        val height = options.outHeight
+        if (width <= 0 || height <= 0) return null
+        return height > width && height.toFloat() / width <= 2f
+    }
+
+    /**
      * Extract the 'side' part from [BufferedSource] and return it as [BufferedSource].
      */
     fun splitInHalf(imageSource: BufferedSource, side: Side): BufferedSource {
