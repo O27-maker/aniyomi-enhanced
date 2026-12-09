@@ -101,6 +101,9 @@ abstract class PagerViewer(
     /** Zoom state survives holder disposal while switching reader presentations. */
     private val pageZoomStates = java.util.IdentityHashMap<ReaderPage, ReaderPageImageView.ImageZoomState>()
 
+    /** Decoded image orientation survives holder replacement during Spread regrouping. */
+    private val spreadPageOrientations = java.util.IdentityHashMap<ReaderPage, Boolean>()
+
     /** Original source index requested by moveToPage while the pager changes display units. */
     private var pendingSourceSelectionIndex: Int? = null
 
@@ -271,6 +274,9 @@ abstract class PagerViewer(
         private set
 
     internal fun onSpreadPageOrientationReady(page: ReaderPage) {
+        val orientation = getPageHolder(page)?.isPortraitForSpread ?: return
+        if (spreadPageOrientations[page] == orientation) return
+        spreadPageOrientations[page] = orientation
         spreadPageOrientationChangedListener?.invoke(page)
     }
 
@@ -283,7 +289,9 @@ abstract class PagerViewer(
      * Pages not currently decoded remain ineligible for Spread pairing.
      */
     internal fun isPortraitPageForSpread(page: ReaderPage): Boolean? =
-        getPageHolder(page)?.isPortraitForSpread
+        spreadPageOrientations[page] ?: getPageHolder(page)?.isPortraitForSpread?.also {
+            spreadPageOrientations[page] = it
+        }
 
     /**
      * Spread presentation nests the original page holders inside a frame. Search the
@@ -493,7 +501,7 @@ abstract class PagerViewer(
             SpreadAdapterNavigationMap.displayIndexForAdapter(projection.units, it)
         } ?: -1
         if (displayIndex >= 0 && displayIndex != pager.currentItem) {
-            pager.setCurrentItem(displayIndex, false)
+            pager.setCurrentItem(displayIndex, true)
             onPageChange(displayIndex)
         }
     }
@@ -562,6 +570,7 @@ abstract class PagerViewer(
         val insertPageToSelect = adapter.setChapters(chapters, forceTransition)
         // Keep cached zoom only for exact page instances in the new source sequence.
         pageZoomStates.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
+        spreadPageOrientations.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
 
         // Layout the active presentation once a chapter is being set
         if (config.dualPagePresentationMode == DualPagePresentationMode.SPLIT_SCROLL) {
