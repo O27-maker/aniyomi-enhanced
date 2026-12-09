@@ -206,7 +206,7 @@ class WebtoonViewer(
 
         config.doubleTapZoomChangedListener = {
             frame.doubleTapZoom = it
-            spreadRecycler?.doubleTapZoom = it
+            // Spread zoom is handled by each page image view, never by its RecyclerView.
             splitScrollHost?.setDoubleTapZoomEnabled(it)
         }
 
