@@ -275,6 +275,7 @@ class WebtoonViewer(
         host.itemAnimator = null
         host.isFocusable = false
         host.doubleTapZoom = config.doubleTapZoom
+        host.pinchZoomEnabled = true
         host.zoomOutDisabled = config.zoomOutDisabled
         host.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         host.layoutManager = manager
