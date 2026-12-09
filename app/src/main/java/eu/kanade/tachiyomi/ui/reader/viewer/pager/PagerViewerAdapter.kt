@@ -271,6 +271,25 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         }
     }
 
+    /** Keep unchanged visible spread frames when a different part of the projection regroups. */
+    private fun sameSpreadUnit(
+        first: SpreadAdapterItemMapper.Unit<*>,
+        second: SpreadAdapterItemMapper.Unit<*>,
+    ): Boolean = when (first) {
+        is SpreadAdapterItemMapper.Unit.Single -> {
+            val other = second as? SpreadAdapterItemMapper.Unit.Single<*>
+            other != null && first.adapterIndex == other.adapterIndex && first.item === other.item
+        }
+        is SpreadAdapterItemMapper.Unit.Pair -> {
+            val other = second as? SpreadAdapterItemMapper.Unit.Pair<*>
+            other != null &&
+                first.firstAdapterIndex == other.firstAdapterIndex &&
+                first.secondAdapterIndex == other.secondAdapterIndex &&
+                first.first === other.first &&
+                first.second === other.second
+        }
+    }
+
     /**
      * Returns the current position of the given [view] on the adapter.
      */
@@ -280,7 +299,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             if (projection != null) {
                 val position = when (val identity = view.item) {
                     is SpreadAdapterItemMapper.Unit<*> ->
-                        projection.units.indexOfFirst { it === identity }
+                        projection.units.indexOfFirst { candidate -> sameSpreadUnit(identity, candidate) }
                     is PagerPageHolder -> -1 // Recreate source holders inside their SpreadFrame.
                     else -> {
                         val sourceIndex = items.indexOfFirst { it === identity }
