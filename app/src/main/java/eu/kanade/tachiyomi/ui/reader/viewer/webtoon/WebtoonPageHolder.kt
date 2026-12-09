@@ -102,10 +102,7 @@ class WebtoonPageHolder(
         if (viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
         val dimensions = spreadImageDimensions ?: return
         val recyclerWidth = hostRecycler.width
-        if (recyclerWidth <= 0) {
-            hostRecycler.post { updateSpreadLayoutHeight() }
-            return
-        }
+        if (recyclerWidth <= 0) return
         val slotWidth = recyclerWidth / if (spreadColumn) 2 else 1
         val sideMargin = (slotWidth * (viewer.config.sidePadding / 100f)).toInt()
         val contentWidth = (slotWidth - sideMargin * 2).coerceAtLeast(1)
