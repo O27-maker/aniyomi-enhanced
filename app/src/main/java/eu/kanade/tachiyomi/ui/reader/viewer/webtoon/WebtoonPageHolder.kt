@@ -72,7 +72,20 @@ class WebtoonPageHolder(
      */
     private var page: ReaderPage? = null
 
+    /** True when this page occupies one half of a Spread row. */
+    private var spreadColumn = false
+
     private val scope = MainScope()
+
+    /**
+     * Normal Webtoon pages use the full recycler width for side padding. A Spread
+     * column must calculate that padding from its own half-width slot instead.
+     */
+    internal fun setSpreadColumn(value: Boolean) {
+        if (spreadColumn == value) return
+        spreadColumn = value
+        refreshLayoutParams()
+    }
 
     /**
      * Job for loading the page.
@@ -118,7 +131,8 @@ class WebtoonPageHolder(
                 bottomMargin = 15.dpToPx
             }
 
-            val margin = hostRecycler.width * (viewer.config.sidePadding / 100f)
+            val slotWidth = if (spreadColumn) hostRecycler.width / 2 else hostRecycler.width
+            val margin = slotWidth * (viewer.config.sidePadding / 100f)
             marginEnd = margin.toInt()
             marginStart = margin.toInt()
         }
