@@ -281,11 +281,15 @@ abstract class PagerViewer(
     internal var spreadPageOrientationChangedListener: ((ReaderPage) -> Unit)? = null
         private set
 
-    internal fun onSpreadPageOrientationReady(page: ReaderPage) {
-        val orientation = getPageHolder(page)?.isPortraitForSpread ?: return
-        if (spreadPageOrientations[page] == orientation) return
+    internal fun onSpreadPageOrientationKnown(page: ReaderPage, orientation: Boolean?) {
+        if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD || orientation == null) return
+        if (adapter.items.none { it === page } || spreadPageOrientations[page] == orientation) return
         spreadPageOrientations[page] = orientation
         spreadPageOrientationChangedListener?.invoke(page)
+    }
+
+    internal fun onSpreadPageOrientationReady(page: ReaderPage) {
+        onSpreadPageOrientationKnown(page, getPageHolder(page)?.isPortraitForSpread)
     }
 
     internal fun setSpreadPageOrientationChangedListener(listener: ((ReaderPage) -> Unit)?) {
@@ -519,7 +523,9 @@ abstract class PagerViewer(
             SpreadAdapterNavigationMap.displayIndexForAdapter(projection.units, it)
         } ?: -1
         if (displayIndex >= 0 && displayIndex != pager.currentItem) {
-            pager.setCurrentItem(displayIndex, true)
+            // Projection regrouping is a structural index correction, not a user swipe.
+            // Animating this correction after a drag makes ViewPager snap toward the old index.
+            pager.setCurrentItem(displayIndex, false)
             onPageChange(displayIndex)
         }
     }
