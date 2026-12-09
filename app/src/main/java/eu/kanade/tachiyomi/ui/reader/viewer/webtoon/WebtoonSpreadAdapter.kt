@@ -68,7 +68,7 @@ internal class WebtoonSpreadAdapter(
             (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
             holder.itemView.layoutParams = LinearLayout.LayoutParams(
                 if (paired) 0 else MATCH_PARENT,
-                WRAP_CONTENT,
+                holder.spreadLayoutHeight,
                 if (paired) 1f else 0f,
             )
             container.addView(holder.itemView)
