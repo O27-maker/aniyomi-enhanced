@@ -12,6 +12,7 @@ import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.setting.DualPagePresentationMode
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -245,6 +246,10 @@ class WebtoonPageHolder(
     }
 
     private fun process(imageSource: BufferedSource): BufferedSource {
+        // Spread classifies the original page geometry; legacy rotate/split transforms
+        // would turn wide pages into portrait images and corrupt pairing decisions.
+        if (viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) return imageSource
+
         if (viewer.config.dualPageRotateToFit) {
             return rotateDualPage(imageSource)
         }
@@ -286,7 +291,7 @@ class WebtoonPageHolder(
         removeErrorLayout()
         page?.let { current ->
             viewer.restorePageZoomState(current, this)
-            viewer.onSpreadPageOrientationReady(current, frame.isPortraitImage())
+            viewer.onSpreadPageOrientationReady(current, frame.isPortraitImage(maxPortraitAspectRatio = 2f))
         }
     }
 
