@@ -85,7 +85,6 @@ class WebtoonPageHolder(
      * column must calculate that padding from its own half-width slot instead.
      */
     internal fun setSpreadColumn(value: Boolean) {
-        if (spreadColumn == value) return
         spreadColumn = value
         refreshLayoutParams()
         updateSpreadLayoutHeight()
