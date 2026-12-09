@@ -47,7 +47,7 @@ class PagerPageHolder(
 
     /** Decoded orientation used by Spread; null means the image is not ready yet. */
     val isPortraitForSpread: Boolean?
-        get() = isPortraitImage()
+        get() = isPortraitImage(maxPortraitAspectRatio = 2f)
 
     /**
      * Loading progress bar to indicate the current progress.
@@ -225,9 +225,15 @@ class PagerPageHolder(
                 }
                 Triple(source, isAnimated, background)
             }
+            val spreadOrientation = if (viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) {
+                withIOContext { ImageUtil.isPortraitPageForSpread(source) }
+            } else {
+                null
+            }
             withUIContext {
                 // A dispatched UI continuation can race with permanent adapter disposal.
                 if (disposed) return@withUIContext
+                viewer.onSpreadPageOrientationKnown(page, spreadOrientation)
                 setImage(
                     source,
                     isAnimated,
