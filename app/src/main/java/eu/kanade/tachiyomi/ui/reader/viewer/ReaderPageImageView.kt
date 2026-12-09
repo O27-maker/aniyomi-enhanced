@@ -224,7 +224,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
      * dimensions. Callers must treat that state as ineligible until a later layout pass;
      * never guess from the screen bounds or the reader page index.
      */
-    fun isPortraitImage(): Boolean? {
+    fun isPortraitImage(maxPortraitAspectRatio: Float? = null): Boolean? {
         val dimensions = when (val view = pageView) {
             is SubsamplingScaleImageView -> {
                 if (!view.isReady) return null
@@ -238,6 +238,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         }
         val (imageWidth, imageHeight) = dimensions
         if (imageWidth <= 0 || imageHeight <= 0) return null
+        if (maxPortraitAspectRatio != null && imageHeight.toFloat() / imageWidth > maxPortraitAspectRatio) return false
         return imageWidth < imageHeight
     }
 
