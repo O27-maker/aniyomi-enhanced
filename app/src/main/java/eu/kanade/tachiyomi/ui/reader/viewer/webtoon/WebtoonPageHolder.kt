@@ -346,7 +346,11 @@ class WebtoonPageHolder(
         removeErrorLayout()
         page?.let { current ->
             viewer.restorePageZoomState(current, this)
-            viewer.onSpreadPageOrientationReady(current, frame.isPortraitImage(maxPortraitAspectRatio = 2f))
+            // Header dimensions are the authoritative Spread classification. Only fall back
+            // to the decoded view when the source could not provide intrinsic dimensions.
+            if (spreadImageDimensions == null && viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) {
+                viewer.onSpreadPageOrientationReady(current, frame.isPortraitImage(maxPortraitAspectRatio = 2f))
+            }
         }
     }
 
