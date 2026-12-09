@@ -259,7 +259,6 @@ class WebtoonPageHolder(
 
         val streamFn = expectedPage.stream
         if (streamFn == null) {
-            imageRequestStartedForReadyState = false
             logcat(LogPriority.ERROR) {
                 "LongStrip READY page=${expectedPage.number} has null stream"
             }
@@ -268,7 +267,10 @@ class WebtoonPageHolder(
                 "Page ${expectedPage.number} reached READY without an image stream"
             }
             withUIContext {
-                if (this@WebtoonPageHolder.page === expectedPage) setError()
+                if (this@WebtoonPageHolder.page === expectedPage) {
+                    imageRequestStartedForReadyState = false
+                    setError()
+                }
             }
             return
         }
@@ -301,14 +303,18 @@ class WebtoonPageHolder(
                 removeErrorLayout()
             }
         } catch (e: CancellationException) {
-            // A later status emission may deliver READY again after collectLatest cancels this work.
-            imageRequestStartedForReadyState = false
+            // Only the page that started this operation may reset its READY request flag.
+            if (this@WebtoonPageHolder.page === expectedPage) {
+                imageRequestStartedForReadyState = false
+            }
             throw e
         } catch (e: Throwable) {
-            imageRequestStartedForReadyState = false
             logcat(LogPriority.ERROR, e)
             withUIContext {
-                if (this@WebtoonPageHolder.page === expectedPage) setError()
+                if (this@WebtoonPageHolder.page === expectedPage) {
+                    imageRequestStartedForReadyState = false
+                    setError()
+                }
             }
         }
     }
@@ -347,7 +353,6 @@ class WebtoonPageHolder(
      * Called when the page has an error.
      */
     private fun setError() {
-        imageRequestStartedForReadyState = false
         progressContainer.isVisible = false
         initErrorLayout()
     }
