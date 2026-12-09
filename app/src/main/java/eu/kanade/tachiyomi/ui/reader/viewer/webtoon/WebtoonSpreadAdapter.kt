@@ -63,7 +63,7 @@ internal class WebtoonSpreadAdapter(
         }
 
         private fun addPage(page: ReaderPage, paired: Boolean) {
-            val holder = adapter.obtainPageHolder(page)
+            val holder = adapter.obtainPageHolder(page, paired)
             boundPages += page
             (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
             holder.itemView.layoutParams = LinearLayout.LayoutParams(
@@ -89,11 +89,13 @@ internal class WebtoonSpreadAdapter(
         fun recycleChildren() = clearRow()
     }
 
-    private fun obtainPageHolder(page: ReaderPage): WebtoonPageHolder {
-        return pageHolderCache[page] ?: viewer.createSpreadPageHolder().also {
-            it.bind(page)
+    private fun obtainPageHolder(page: ReaderPage, paired: Boolean): WebtoonPageHolder {
+        val holder = pageHolderCache[page] ?: viewer.createSpreadPageHolder().also {
             pageHolderCache[page] = it
+            it.bind(page)
         }
+        holder.setSpreadColumn(paired)
+        return holder
     }
 
     private fun releasePageHolder(page: ReaderPage) {
