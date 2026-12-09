@@ -69,6 +69,10 @@ abstract class PagerViewer(
 
         override fun onPageScrollStateChanged(state: Int) {
             isIdle = state == ViewPager.SCROLL_STATE_IDLE
+            if (state == ViewPager.SCROLL_STATE_IDLE && spreadProjectionRebuildPending) {
+                spreadProjectionRebuildPending = false
+                rebuildSpreadProjection()
+            }
         }
     }
 
@@ -106,6 +110,9 @@ abstract class PagerViewer(
 
     /** Original source index requested by moveToPage while the pager changes display units. */
     private var pendingSourceSelectionIndex: Int? = null
+
+    /** Defer orientation-driven regrouping until an active swipe has fully settled. */
+    private var spreadProjectionRebuildPending = false
 
     /**
      * Viewer chapters to set when the pager enters idle mode. Otherwise, if the view was settling
@@ -463,9 +470,19 @@ abstract class PagerViewer(
      */
     private fun rebuildSpreadProjection() {
         if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) {
+            spreadProjectionRebuildPending = false
             return
         }
         if (adapter.items.isEmpty()) return
+
+        // Replacing the ViewPager adapter projection during a drag changes the page
+        // indices underneath the gesture. ViewPager then settles back to the old
+        // selected item, making forward swipes feel as if the next page is pulled back.
+        // Keep the latest requested rebuild and apply it only after the gesture settles.
+        if (pager.scrollState != ViewPager.SCROLL_STATE_IDLE) {
+            spreadProjectionRebuildPending = true
+            return
+        }
 
         val selectedItem = currentPage ?: adapter.sourceItemAtDisplay(pager.currentItem)
         val currentChapterPages = adapter.currentChapter?.pages
