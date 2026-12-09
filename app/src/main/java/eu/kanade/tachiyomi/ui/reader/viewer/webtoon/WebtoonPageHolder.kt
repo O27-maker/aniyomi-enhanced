@@ -215,10 +215,16 @@ class WebtoonPageHolder(
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
                 Pair(source, isAnimated)
             }
+            val spreadOrientation = if (viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) {
+                withIOContext { ImageUtil.isPortraitPageForSpread(source) }
+            } else {
+                null
+            }
             withUIContext {
                 // A holder may be recycled and rebound while image processing is running
                 // off the UI thread. Never let an old page replace the newly bound image.
                 if (this@WebtoonPageHolder.page !== expectedPage) return@withUIContext
+                viewer.onSpreadPageOrientationReady(expectedPage, spreadOrientation)
                 frame.setImage(
                     source,
                     isAnimated,
