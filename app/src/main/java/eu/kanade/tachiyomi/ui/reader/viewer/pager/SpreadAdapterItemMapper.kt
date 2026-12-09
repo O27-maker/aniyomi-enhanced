@@ -20,6 +20,22 @@ internal object SpreadAdapterItemMapper {
         ) : Unit<T>
     }
 
+    /** Match a rebuilt display unit by source-item identity, not temporary unit identity. */
+    fun sameSourceIdentity(first: Unit<*>, second: Unit<*>): Boolean = when (first) {
+        is Unit.Single -> {
+            val other = second as? Unit.Single<*>
+            other != null && first.adapterIndex == other.adapterIndex && first.item === other.item
+        }
+        is Unit.Pair -> {
+            val other = second as? Unit.Pair<*>
+            other != null &&
+                first.firstAdapterIndex == other.firstAdapterIndex &&
+                first.secondAdapterIndex == other.secondAdapterIndex &&
+                first.first === other.first &&
+                first.second === other.second
+        }
+    }
+
     fun <T> map(
         items: List<T>,
         isBoundary: (T) -> Boolean = { false },
