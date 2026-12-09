@@ -49,6 +49,28 @@ class SpreadAdapterProjectionRefreshTest {
     }
 
     @Test
+    fun unchangedSpreadRowsMatchAcrossProjectionRebuildsBySourceIdentity() {
+        val first = String(charArrayOf('a'))
+        val second = String(charArrayOf('b'))
+        val old = SpreadAdapterItemMapper.Unit.Pair(first, 0, second, 1)
+        val rebuilt = listOf(
+            SpreadAdapterItemMapper.Unit.Single("inserted", 0),
+            SpreadAdapterItemMapper.Unit.Pair(first, 0, second, 1),
+        )
+
+        assertEquals(1, rebuilt.indexOfFirst { SpreadAdapterItemMapper.sameSourceIdentity(old, it) })
+    }
+
+    @Test
+    fun changedSingleToPairDoesNotReuseAnIncompatibleSpreadFrame() {
+        val page = String(charArrayOf('p'))
+        val old = SpreadAdapterItemMapper.Unit.Single(page, 0)
+        val rebuilt = listOf(SpreadAdapterItemMapper.Unit.Pair(page, 0, "next", 1))
+
+        assertEquals(-1, rebuilt.indexOfFirst { SpreadAdapterItemMapper.sameSourceIdentity(old, it) })
+    }
+
+    @Test
     fun selectedSecondMemberAfterRebuildRetainsItsAdapterIndex() {
         val projection = SpreadAdapterProjection.build(
             adapterItems = listOf("a", "b", "c", "d"),
