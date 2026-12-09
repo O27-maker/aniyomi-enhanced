@@ -74,6 +74,7 @@ class WebtoonPageHolder(
 
     /** True when this page occupies one half of a Spread row. */
     private var spreadColumn = false
+    private var spreadImageDimensions: Pair<Int, Int>? = null
 
     private val scope = MainScope()
 
@@ -85,6 +86,37 @@ class WebtoonPageHolder(
         if (spreadColumn == value) return
         spreadColumn = value
         refreshLayoutParams()
+        updateSpreadLayoutHeight()
+    }
+
+    /** Update this row cell's measured height from the image's intrinsic aspect ratio. */
+    internal fun setSpreadImageDimensions(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        spreadImageDimensions = width to height
+        updateSpreadLayoutHeight()
+    }
+
+    private fun updateSpreadLayoutHeight() {
+        if (viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
+        val dimensions = spreadImageDimensions ?: return
+        val recyclerWidth = hostRecycler.width
+        if (recyclerWidth <= 0) {
+            hostRecycler.post { updateSpreadLayoutHeight() }
+            return
+        }
+        val slotWidth = recyclerWidth / if (spreadColumn) 2 else 1
+        val sideMargin = (slotWidth * (viewer.config.sidePadding / 100f)).toInt()
+        val contentWidth = (slotWidth - sideMargin * 2).coerceAtLeast(1)
+        val imageHeight = (contentWidth.toFloat() * dimensions.second / dimensions.first)
+            .toInt()
+            .coerceAtLeast(1)
+        val params = itemView.layoutParams ?: return
+        if (params.height != imageHeight) {
+            params.height = imageHeight
+            itemView.layoutParams = params
+            itemView.requestLayout()
+            (itemView.parent as? ViewGroup)?.requestLayout()
+        }
     }
 
     /**
@@ -229,15 +261,19 @@ class WebtoonPageHolder(
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
                 Pair(source, isAnimated)
             }
-            val spreadOrientation = if (viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) {
-                withIOContext { ImageUtil.isPortraitPageForSpread(source) }
+            val spreadDimensions = if (viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) {
+                withIOContext { ImageUtil.getImageDimensions(source) }
             } else {
                 null
+            }
+            val spreadOrientation = spreadDimensions?.let { (width, height) ->
+                height > width && height.toFloat() / width <= 2f
             }
             withUIContext {
                 // A holder may be recycled and rebound while image processing is running
                 // off the UI thread. Never let an old page replace the newly bound image.
                 if (this@WebtoonPageHolder.page !== expectedPage) return@withUIContext
+                spreadDimensions?.let { (width, height) -> setSpreadImageDimensions(width, height) }
                 viewer.onSpreadPageOrientationReady(expectedPage, spreadOrientation)
                 frame.setImage(
                     source,
