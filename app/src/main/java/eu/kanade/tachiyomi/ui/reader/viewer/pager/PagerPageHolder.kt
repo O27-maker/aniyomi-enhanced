@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.setting.DualPagePresentationMode
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -257,6 +258,10 @@ class PagerPageHolder(
     }
 
     private fun process(page: ReaderPage, imageSource: BufferedSource): BufferedSource {
+        // Spread must inspect the original page orientation rather than a legacy
+        // dual-page rotate/split result.
+        if (viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) return imageSource
+
         if (viewer.config.dualPageRotateToFit) {
             return rotateDualPage(imageSource)
         }
