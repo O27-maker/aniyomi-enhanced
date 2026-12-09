@@ -250,7 +250,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
                     null
                 } else {
                     val center = view.center ?: return null
-                    ImageZoomState(view.scale, center.x, center.y)
+                    // Preserve zoom relative to the fit scale so the same page remains
+                    // equally zoomed when moving between full-width and half-width Spread slots.
+                    ImageZoomState(view.scale / view.minScale, center.x, center.y, relativeToMinScale = true)
                 }
             }
             is PhotoView -> {
@@ -268,8 +270,13 @@ open class ReaderPageImageView @JvmOverloads constructor(
         when (val view = pageView) {
             is SubsamplingScaleImageView -> {
                 if (view.isReady && state.centerX != null && state.centerY != null) {
+                    val targetScale = if (state.relativeToMinScale) {
+                        view.minScale * state.scale
+                    } else {
+                        state.scale
+                    }
                     view.setScaleAndCenter(
-                        state.scale.coerceIn(view.minScale, view.maxScale),
+                        targetScale.coerceIn(view.minScale, view.maxScale),
                         PointF(state.centerX, state.centerY),
                     )
                 }
@@ -282,6 +289,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val scale: Float,
         val centerX: Float? = null,
         val centerY: Float? = null,
+        val relativeToMinScale: Boolean = false,
     )
 
     fun setImage(drawable: Drawable, config: Config) {
