@@ -479,7 +479,7 @@ abstract class PagerViewer(
         // indices underneath the gesture. ViewPager then settles back to the old
         // selected item, making forward swipes feel as if the next page is pulled back.
         // Keep the latest requested rebuild and apply it only after the gesture settles.
-        if (pager.scrollState != ViewPager.SCROLL_STATE_IDLE) {
+        if (!isIdle) {
             spreadProjectionRebuildPending = true
             return
         }
