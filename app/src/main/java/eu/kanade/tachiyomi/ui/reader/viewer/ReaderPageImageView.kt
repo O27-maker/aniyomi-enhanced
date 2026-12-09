@@ -535,8 +535,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
                             }
                         },
                         onError = { result ->
-                            logcat(LogPriority.ERROR, result.throwable) {
-                                "LongStrip Coil decode error generation=$requestGeneration current=$imageRequestGeneration"
+                            logcat(LogPriority.ERROR) {
+                                "LongStrip Coil decode error generation=$requestGeneration current=$imageRequestGeneration result=$result"
                             }
                             if (imageRequestGeneration == requestGeneration) {
                                 onImageLoadError()
