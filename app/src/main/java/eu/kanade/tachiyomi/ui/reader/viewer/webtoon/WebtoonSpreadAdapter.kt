@@ -43,10 +43,17 @@ internal class WebtoonSpreadAdapter(
             when (unit) {
                 is WebtoonSpreadPlan.Unit.Single -> addPage(unit.item as ReaderPage, paired = false)
                 is WebtoonSpreadPlan.Unit.Pending -> {
-                    // Reserve the final two-column geometry while intrinsic dimensions load.
-                    // A full-width pending row would visibly jump when it becomes a Pair.
-                    addPage(unit.item as ReaderPage, paired = true, pending = true, leftColumn = true)
-                    addProbePage(unit.partner as ReaderPage)
+                    // Match Mangayomi's stable spread row: both pages are real, visible
+                    // children from the first bind. Each holder shows its own loading state
+                    // while decoding, so the reader never flashes from one page to two.
+                    val ordered = if (adapter.viewer.config.dualPageInvert) {
+                        listOf(unit.partner, unit.item)
+                    } else {
+                        listOf(unit.item, unit.partner)
+                    }
+                    ordered.forEachIndexed { index, page ->
+                        addPage(page as ReaderPage, paired = true, leftColumn = index == 0)
+                    }
                 }
                 is WebtoonSpreadPlan.Unit.Pair -> {
                     val ordered = if (adapter.viewer.config.dualPageInvert) {
@@ -90,53 +97,6 @@ internal class WebtoonSpreadAdapter(
             // the holder's earlier parent-specific margins are overwritten here.
             holder.setSpreadColumn(paired, leftColumn)
             container.addView(holder.itemView)
-        }
-
-        /** Load a pending partner's intrinsic dimensions without showing a premature row. */
-        private fun addProbePage(page: ReaderPage) {
-            val holder = adapter.obtainPageHolder(page, paired = true, leftColumn = false)
-            boundPages += page
-            holder.setSpreadPending(false)
-            (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
-            // INVISIBLE preserves the partner's half-column slot during classification.
-            // GONE collapses it and makes the pending row look like a single full-width page.
-            holder.itemView.visibility = android.view.View.INVISIBLE
-            holder.itemView.layoutParams = LinearLayout.LayoutParams(
-                0,
-                holder.spreadLayoutHeight,
-                1f,
-            )
-            holder.setSpreadColumn(value = true, isLeftColumn = false)
-            container.addView(holder.itemView)
-        }
-
-        /**
-         * Turn an already-loaded provisional row into a real spread without asking
-         * RecyclerView to rebuild the row. Both images are decoded before either is
-         * made visible, so the reader never presents one half as a temporary page.
-         */
-        fun resolvePendingPair(unit: WebtoonSpreadPlan.Unit.Pair<Any>) {
-            val ordered = if (adapter.viewer.config.dualPageInvert) {
-                listOf(unit.second, unit.first)
-            } else {
-                listOf(unit.first, unit.second)
-            }
-            container.removeAllViews()
-            boundPages.clear()
-            ordered.forEachIndexed { index, item ->
-                val page = item as ReaderPage
-                val pageHolder = adapter.obtainPageHolder(page, paired = true, leftColumn = index == 0)
-                boundPages += page
-                pageHolder.setSpreadPending(false)
-                pageHolder.itemView.visibility = android.view.View.VISIBLE
-                pageHolder.itemView.layoutParams = LinearLayout.LayoutParams(
-                    0,
-                    pageHolder.spreadLayoutHeight,
-                    1f,
-                )
-                pageHolder.setSpreadColumn(value = true, isLeftColumn = index == 0)
-                container.addView(pageHolder.itemView)
-            }
         }
 
         private fun clearRow() {
