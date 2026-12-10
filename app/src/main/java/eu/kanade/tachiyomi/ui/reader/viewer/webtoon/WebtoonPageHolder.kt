@@ -171,22 +171,21 @@ class WebtoonPageHolder(
     }
 
     private fun refreshLayoutParams() {
-        frame.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            if (!viewer.isContinuous) {
-                bottomMargin = 15.dpToPx
-            }
-
-            val slotWidth = if (spreadColumn) hostRecycler.width / 2 else hostRecycler.width
-            val margin = slotWidth * (viewer.config.sidePadding / 100f)
-            if (spreadColumn) {
-                // Keep only the outside margins; adjacent Spread columns touch at the center.
-                marginStart = if (spreadColumnIsLeft) margin.toInt() else 0
-                marginEnd = if (spreadColumnIsLeft) 0 else margin.toInt()
-            } else {
-                marginStart = margin.toInt()
-                marginEnd = margin.toInt()
-            }
+        // This holder is inserted into a horizontal LinearLayout for Spread rows.
+        // Update its existing parent LayoutParams instead of replacing them with
+        // FrameLayout.LayoutParams (which discards the row's weight and margins).
+        val params = frame.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        val slotWidth = if (spreadColumn) hostRecycler.width / 2 else hostRecycler.width
+        val margin = slotWidth * (viewer.config.sidePadding / 100f)
+        if (spreadColumn) {
+            // Keep only the outside margins; adjacent Spread columns touch at the center.
+            params.marginStart = if (spreadColumnIsLeft) margin.toInt() else 0
+            params.marginEnd = if (spreadColumnIsLeft) 0 else margin.toInt()
+        } else {
+            params.marginStart = margin.toInt()
+            params.marginEnd = margin.toInt()
         }
+        frame.layoutParams = params
     }
 
     /**
