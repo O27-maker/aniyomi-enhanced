@@ -86,6 +86,9 @@ internal class WebtoonSpreadAdapter(
                 holder.spreadLayoutHeight,
                 if (paired) 1f else 0f,
             )
+            // Reapply column margins after assigning LinearLayout.LayoutParams; otherwise
+            // the holder's earlier parent-specific margins are overwritten here.
+            holder.setSpreadColumn(paired, leftColumn)
             container.addView(holder.itemView)
         }
 
@@ -103,6 +106,7 @@ internal class WebtoonSpreadAdapter(
                 holder.spreadLayoutHeight,
                 1f,
             )
+            holder.setSpreadColumn(paired = true, isLeftColumn = false)
             container.addView(holder.itemView)
         }
 
