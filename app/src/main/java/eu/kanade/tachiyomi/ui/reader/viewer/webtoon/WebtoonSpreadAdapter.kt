@@ -42,6 +42,10 @@ internal class WebtoonSpreadAdapter(
             container.orientation = LinearLayout.HORIZONTAL
             when (unit) {
                 is WebtoonSpreadPlan.Unit.Single -> addPage(unit.item as ReaderPage, paired = false)
+                is WebtoonSpreadPlan.Unit.Pending -> {
+                    addPage(unit.item as ReaderPage, paired = false, pending = true)
+                    addProbePage(unit.partner as ReaderPage)
+                }
                 is WebtoonSpreadPlan.Unit.Pair -> {
                     val ordered = if (adapter.viewer.config.dualPageInvert) {
                         listOf(unit.second, unit.first)
@@ -62,15 +66,28 @@ internal class WebtoonSpreadAdapter(
             }
         }
 
-        private fun addPage(page: ReaderPage, paired: Boolean) {
+        private fun addPage(page: ReaderPage, paired: Boolean, pending: Boolean = false) {
             val holder = adapter.obtainPageHolder(page, paired)
             boundPages += page
+            holder.setSpreadPending(pending)
             (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
+            holder.itemView.visibility = android.view.View.VISIBLE
             holder.itemView.layoutParams = LinearLayout.LayoutParams(
                 if (paired) 0 else MATCH_PARENT,
                 holder.spreadLayoutHeight,
                 if (paired) 1f else 0f,
             )
+            container.addView(holder.itemView)
+        }
+
+        /** Load a pending partner's intrinsic dimensions without showing a premature row. */
+        private fun addProbePage(page: ReaderPage) {
+            val holder = adapter.obtainPageHolder(page, paired = true)
+            boundPages += page
+            holder.setSpreadPending(false)
+            (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
+            holder.itemView.visibility = android.view.View.GONE
+            holder.itemView.layoutParams = LinearLayout.LayoutParams(0, 0)
             container.addView(holder.itemView)
         }
 
