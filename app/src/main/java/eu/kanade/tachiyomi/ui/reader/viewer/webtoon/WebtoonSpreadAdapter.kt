@@ -106,7 +106,7 @@ internal class WebtoonSpreadAdapter(
                 holder.spreadLayoutHeight,
                 1f,
             )
-            holder.setSpreadColumn(paired = true, isLeftColumn = false)
+            holder.setSpreadColumn(value = true, isLeftColumn = false)
             container.addView(holder.itemView)
         }
 
