@@ -78,6 +78,7 @@ class WebtoonPageHolder(
     private var spreadPending = false
     private var spreadImageDecoded = false
     private var spreadImageDimensions: Pair<Int, Int>? = null
+
     /** Orientation is known from the source header, but pairing waits until pixels are decoded. */
     private var spreadImageOrientation: Boolean? = null
     internal var spreadLayoutHeight: Int = WRAP_CONTENT
