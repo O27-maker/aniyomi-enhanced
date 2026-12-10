@@ -78,6 +78,8 @@ class WebtoonPageHolder(
     private var spreadPending = false
     private var spreadImageDecoded = false
     private var spreadImageDimensions: Pair<Int, Int>? = null
+    /** Orientation is known from the source header, but pairing waits until pixels are decoded. */
+    private var spreadImageOrientation: Boolean? = null
     internal var spreadLayoutHeight: Int = WRAP_CONTENT
         private set
 
@@ -165,6 +167,7 @@ class WebtoonPageHolder(
         loadJob = null
         this.page = page
         spreadImageDecoded = false
+        spreadImageOrientation = null
         frame.setImageContentVisible(!spreadPending)
         loadJob = scope.launch { loadPageAndProcessStatus() }
         refreshLayoutParams()
@@ -203,6 +206,7 @@ class WebtoonPageHolder(
         frame.recycle()
         progressIndicator.setProgress(0)
         spreadImageDecoded = false
+        spreadImageOrientation = null
         spreadPending = false
         frame.setImageContentVisible(true)
         progressContainer.isVisible = true
@@ -295,7 +299,7 @@ class WebtoonPageHolder(
                 // off the UI thread. Never let an old page replace the newly bound image.
                 if (this@WebtoonPageHolder.page !== expectedPage) return@withUIContext
                 spreadDimensions?.let { (width, height) -> setSpreadImageDimensions(width, height) }
-                viewer.onSpreadPageOrientationReady(expectedPage, spreadOrientation)
+                spreadImageOrientation = spreadOrientation
                 frame.setImageContentVisible(!spreadPending)
                 frame.setImage(
                     source,
@@ -378,13 +382,13 @@ class WebtoonPageHolder(
         removeErrorLayout()
         page?.let { current ->
             viewer.restorePageZoomState(current, this)
-            // Header dimensions are the authoritative Spread classification. Only fall back
-            // to the decoded view when the source could not provide intrinsic dimensions.
-            if (
-                spreadImageDimensions == null &&
-                viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD
-            ) {
-                viewer.onSpreadPageOrientationReady(current, frame.isPortraitImage(maxPortraitAspectRatio = 2f))
+            // Do not rebuild the projection as soon as dimensions are read from the file
+            // header. Wait until this image is actually decoded so a Pending row can become
+            // a Pair only when both page images are ready to appear together.
+            if (viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD) {
+                val orientation = spreadImageOrientation
+                    ?: frame.isPortraitImage(maxPortraitAspectRatio = 2f)
+                viewer.onSpreadPageOrientationReady(current, orientation)
             }
         }
     }
