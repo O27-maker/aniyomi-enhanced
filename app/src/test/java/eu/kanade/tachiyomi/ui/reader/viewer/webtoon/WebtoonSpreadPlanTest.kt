@@ -155,6 +155,20 @@ class WebtoonSpreadPlanTest {
     }
 
     @Test
+    fun `pending spread touch resolves both visible provisional columns`() {
+        val plan = WebtoonSpreadPlan.create(
+            items = listOf("first", "partner"),
+            isBoundary = { false },
+            isPortrait = { if (it == "partner") null else true },
+        )
+
+        assertEquals(0, plan.sourceIndexAtHorizontalPosition(0, secondHalf = false))
+        assertEquals(1, plan.sourceIndexAtHorizontalPosition(0, secondHalf = true))
+        assertEquals(1, plan.sourceIndexAtHorizontalPosition(0, secondHalf = false, invert = true))
+        assertEquals(0, plan.sourceIndexAtHorizontalPosition(0, secondHalf = true, invert = true))
+    }
+
+    @Test
     fun `known portrait current page waits for unknown neighbour`() {
         val items = listOf("portrait", "unknown")
         val plan = WebtoonSpreadPlan.create(
