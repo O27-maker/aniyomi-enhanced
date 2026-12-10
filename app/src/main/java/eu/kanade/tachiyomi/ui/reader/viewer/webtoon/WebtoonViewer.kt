@@ -372,20 +372,6 @@ class WebtoonViewer(
         )
     }
 
-    /**
-     * Reveal a resolved pair in its existing row. Returns false when the row is not
-     * currently attached, in which case the adapter should bind it normally later.
-     */
-    internal fun resolvePendingSpreadPair(
-        displayIndex: Int,
-        pair: WebtoonSpreadPlan.Unit.Pair<Any>,
-    ): Boolean {
-        val holder = spreadRecycler?.findViewHolderForAdapterPosition(displayIndex)
-            as? WebtoonSpreadAdapter.RowHolder ?: return false
-        holder.resolvePendingPair(pair)
-        return true
-    }
-
     /** Called after a page image decodes; update only the affected projection row when possible. */
     internal fun onSpreadPageOrientationReady(page: ReaderPage, isPortrait: Boolean?) {
         if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
@@ -415,17 +401,15 @@ class WebtoonViewer(
             val previousUnit = previousPlan.units.getOrNull(previousDisplay)
             val nextUnit = nextPlan.units.getOrNull(nextDisplay)
 
-            // The common case is Pending -> Pair. The row already owns both page
-            // holders and both images are decoded, so reveal them together in place.
+            // Pending and Pair use the exact same visible two-holder row. Only
+            // update the source mapping here; rebuilding or rebinding would recreate
+            // the late single-to-pair flash that the provisional row prevents.
             if (
                 previousUnit is WebtoonSpreadPlan.Unit.Pending &&
                 nextUnit is WebtoonSpreadPlan.Unit.Pair &&
                 previousUnit.sourceIndices == nextUnit.sourceIndices
             ) {
                 spreadPlan = nextPlan
-                if (!resolvePendingSpreadPair(nextDisplay, nextUnit)) {
-                    projection.notifyItemChanged(nextDisplay)
-                }
                 return@post
             }
 
