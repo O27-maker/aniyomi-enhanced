@@ -136,7 +136,6 @@ class WebtoonSpreadPlanTest {
         assertEquals(1, plan.sourceIndexAtHorizontalPosition(1, secondHalf = true))
     }
 
-
     @Test
     fun `unknown current orientation keeps a possible pair pending`() {
         val items = listOf("unknown", "portrait")
