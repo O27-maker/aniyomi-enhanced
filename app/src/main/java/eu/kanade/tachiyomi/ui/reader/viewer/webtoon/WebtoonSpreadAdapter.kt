@@ -110,6 +110,35 @@ internal class WebtoonSpreadAdapter(
             container.addView(holder.itemView)
         }
 
+        /**
+         * Turn an already-loaded provisional row into a real spread without asking
+         * RecyclerView to rebuild the row. Both images are decoded before either is
+         * made visible, so the reader never presents one half as a temporary page.
+         */
+        fun resolvePendingPair(unit: WebtoonSpreadPlan.Unit.Pair<Any>) {
+            val ordered = if (adapter.viewer.config.dualPageInvert) {
+                listOf(unit.second, unit.first)
+            } else {
+                listOf(unit.first, unit.second)
+            }
+            container.removeAllViews()
+            boundPages.clear()
+            ordered.forEachIndexed { index, item ->
+                val page = item as ReaderPage
+                val pageHolder = adapter.obtainPageHolder(page, paired = true, leftColumn = index == 0)
+                boundPages += page
+                pageHolder.setSpreadPending(false)
+                pageHolder.itemView.visibility = android.view.View.VISIBLE
+                pageHolder.itemView.layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    pageHolder.spreadLayoutHeight,
+                    1f,
+                )
+                pageHolder.setSpreadColumn(paired = true, isLeftColumn = index == 0)
+                container.addView(pageHolder.itemView)
+            }
+        }
+
         private fun clearRow() {
             transitionHolder?.recycle()
             transitionHolder = null
