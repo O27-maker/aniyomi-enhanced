@@ -372,7 +372,21 @@ class WebtoonViewer(
         )
     }
 
-    /** Called after a page image decodes; rebuild only if its orientation changed. */
+    /**
+     * Reveal a resolved pair in its existing row. Returns false when the row is not
+     * currently attached, in which case the adapter should bind it normally later.
+     */
+    internal fun resolvePendingSpreadPair(
+        displayIndex: Int,
+        pair: WebtoonSpreadPlan.Unit.Pair<Any>,
+    ): Boolean {
+        val holder = spreadRecycler?.findViewHolderForAdapterPosition(displayIndex)
+            as? WebtoonSpreadAdapter.RowHolder ?: return false
+        holder.resolvePendingPair(pair)
+        return true
+    }
+
+    /** Called after a page image decodes; update only the affected projection row when possible. */
     internal fun onSpreadPageOrientationReady(page: ReaderPage, isPortrait: Boolean?) {
         if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
         if (adapter.items.none { it === page }) return
@@ -391,8 +405,32 @@ class WebtoonViewer(
             val selectedSource = adapter.items.indexOfFirst { it === currentPage }.takeIf { it >= 0 }
             val anchorView = manager.findViewByPosition(firstVisible)
             val offset = anchorView?.top ?: 0
+            val previousPlan = spreadPlan ?: return@post
             val nextPlan = createSpreadPlan()
-            if (nextPlan == spreadPlan) return@post
+            if (nextPlan == previousPlan) return@post
+
+            val sourceIndex = adapter.items.indexOfFirst { it === page }
+            val previousDisplay = previousPlan.unitIndexForSourceIndex(sourceIndex)
+            val nextDisplay = nextPlan.unitIndexForSourceIndex(sourceIndex)
+            val previousUnit = previousPlan.units.getOrNull(previousDisplay)
+            val nextUnit = nextPlan.units.getOrNull(nextDisplay)
+
+            // The common case is Pending -> Pair. The row already owns both page
+            // holders and both images are decoded, so reveal them together in place.
+            if (
+                previousUnit is WebtoonSpreadPlan.Unit.Pending &&
+                nextUnit is WebtoonSpreadPlan.Unit.Pair &&
+                previousUnit.sourceIndices == nextUnit.sourceIndices
+            ) {
+                spreadPlan = nextPlan
+                if (!resolvePendingSpreadPair(nextDisplay, nextUnit)) {
+                    projection.notifyItemChanged(nextDisplay)
+                }
+                return@post
+            }
+
+            // A wide page (or an ineligible neighbour) changes row count/geometry.
+            // Keep the existing anchor while rebuilding only for those structural cases.
             spreadPlan = nextPlan
             projection.beginProjectionRefresh()
             projection.notifyDataSetChanged()
