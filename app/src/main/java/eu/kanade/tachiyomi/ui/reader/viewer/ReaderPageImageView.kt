@@ -66,6 +66,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     private var pageView: View? = null
+    private var imageContentVisible = true
 
     private var config: Config? = null
 
@@ -109,6 +110,12 @@ open class ReaderPageImageView @JvmOverloads constructor(
             ?.let { it as? Animatable }
             ?.stop()
         super.onDetachedFromWindow()
+    }
+
+    /** Show or hide decoded pixels while retaining the loading overlay and image state. */
+    fun setImageContentVisible(visible: Boolean) {
+        imageContentVisible = visible
+        pageView?.isVisible = visible
     }
 
     var onImageLoaded: (() -> Unit)? = null
@@ -459,6 +466,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             setOnClickListener { this@ReaderPageImageView.onViewClicked() }
         }
         addView(pageView, MATCH_PARENT, MATCH_PARENT)
+        pageView?.isVisible = imageContentVisible
     }
 
     private fun SubsamplingScaleImageView.setupZoom(config: Config?) {
@@ -504,13 +512,13 @@ open class ReaderPageImageView @JvmOverloads constructor(
         when (data) {
             is BitmapDrawable -> {
                 setImage(ImageSource.bitmap(data.bitmap))
-                isVisible = true
+                isVisible = imageContentVisible
             }
             is BufferedSource -> {
                 if (!isWebtoon || alwaysDecodeLongStripWithSSIV) {
                     setHardwareConfig(ImageUtil.canUseHardwareBitmap(data))
                     setImage(ImageSource.inputStream(data.inputStream()))
-                    isVisible = true
+                    isVisible = imageContentVisible
                     return@apply
                 }
 
@@ -523,7 +531,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                             if (imageRequestGeneration == requestGeneration) {
                                 val image = result as BitmapImage
                                 setImage(ImageSource.bitmap(image.bitmap))
-                                isVisible = true
+                                isVisible = imageContentVisible
                             }
                         },
                         onError = {
@@ -588,6 +596,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             }
         }
         addView(pageView, MATCH_PARENT, MATCH_PARENT)
+        pageView?.isVisible = imageContentVisible
     }
 
     private fun setAnimatedImage(
@@ -609,7 +618,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                         val drawable = result.asDrawable(context.resources)
                         setImageDrawable(drawable)
                         if (isAttachedToWindow) (drawable as? Animatable)?.start()
-                        isVisible = true
+                        isVisible = imageContentVisible
                         this@ReaderPageImageView.onImageLoaded()
                     }
                 },
