@@ -45,7 +45,7 @@ internal class WebtoonSpreadAdapter(
                 is WebtoonSpreadPlan.Unit.Pending -> {
                     // Reserve the final two-column geometry while intrinsic dimensions load.
                     // A full-width pending row would visibly jump when it becomes a Pair.
-                    addPage(unit.item as ReaderPage, paired = true, pending = true)
+                    addPage(unit.item as ReaderPage, paired = true, pending = true, leftColumn = true)
                     addProbePage(unit.partner as ReaderPage)
                 }
                 is WebtoonSpreadPlan.Unit.Pair -> {
@@ -54,7 +54,9 @@ internal class WebtoonSpreadAdapter(
                     } else {
                         listOf(unit.first, unit.second)
                     }
-                    ordered.forEach { addPage(it as ReaderPage, paired = true) }
+                    ordered.forEachIndexed { index, page ->
+                        addPage(page as ReaderPage, paired = true, leftColumn = index == 0)
+                    }
                 }
                 is WebtoonSpreadPlan.Unit.Boundary -> {
                     container.orientation = LinearLayout.VERTICAL
@@ -68,8 +70,13 @@ internal class WebtoonSpreadAdapter(
             }
         }
 
-        private fun addPage(page: ReaderPage, paired: Boolean, pending: Boolean = false) {
-            val holder = adapter.obtainPageHolder(page, paired)
+        private fun addPage(
+            page: ReaderPage,
+            paired: Boolean,
+            pending: Boolean = false,
+            leftColumn: Boolean = false,
+        ) {
+            val holder = adapter.obtainPageHolder(page, paired, leftColumn)
             boundPages += page
             holder.setSpreadPending(pending)
             (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
@@ -84,7 +91,7 @@ internal class WebtoonSpreadAdapter(
 
         /** Load a pending partner's intrinsic dimensions without showing a premature row. */
         private fun addProbePage(page: ReaderPage) {
-            val holder = adapter.obtainPageHolder(page, paired = true)
+            val holder = adapter.obtainPageHolder(page, paired = true, leftColumn = false)
             boundPages += page
             holder.setSpreadPending(false)
             (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
@@ -114,12 +121,16 @@ internal class WebtoonSpreadAdapter(
         fun recycleChildren() = clearRow()
     }
 
-    private fun obtainPageHolder(page: ReaderPage, paired: Boolean): WebtoonPageHolder {
+    private fun obtainPageHolder(
+        page: ReaderPage,
+        paired: Boolean,
+        leftColumn: Boolean = false,
+    ): WebtoonPageHolder {
         val holder = pageHolderCache[page] ?: viewer.createSpreadPageHolder().also {
             pageHolderCache[page] = it
             it.bind(page)
         }
-        holder.setSpreadColumn(paired)
+        holder.setSpreadColumn(paired, leftColumn)
         return holder
     }
 
