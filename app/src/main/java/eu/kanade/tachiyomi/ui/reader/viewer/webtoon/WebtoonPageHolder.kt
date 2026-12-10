@@ -74,6 +74,8 @@ class WebtoonPageHolder(
 
     /** True when this page occupies one half of a Spread row. */
     private var spreadColumn = false
+    private var spreadPending = false
+    private var spreadImageDecoded = false
     private var spreadImageDimensions: Pair<Int, Int>? = null
     internal var spreadLayoutHeight: Int = WRAP_CONTENT
         private set
@@ -88,6 +90,13 @@ class WebtoonPageHolder(
         spreadColumn = value
         refreshLayoutParams()
         updateSpreadLayoutHeight()
+    }
+
+    /** Keep provisional pages behind the loading indicator until their pair is resolved. */
+    internal fun setSpreadPending(value: Boolean) {
+        spreadPending = value
+        frame.setImageContentVisible(!value)
+        progressContainer.isVisible = value || !spreadImageDecoded
     }
 
     /** Update this row cell's measured height from the image's intrinsic aspect ratio. */
@@ -152,6 +161,8 @@ class WebtoonPageHolder(
         loadJob?.cancel()
         loadJob = null
         this.page = page
+        spreadImageDecoded = false
+        frame.setImageContentVisible(!spreadPending)
         loadJob = scope.launch { loadPageAndProcessStatus() }
         refreshLayoutParams()
     }
@@ -183,6 +194,9 @@ class WebtoonPageHolder(
         removeErrorLayout()
         frame.recycle()
         progressIndicator.setProgress(0)
+        spreadImageDecoded = false
+        spreadPending = false
+        frame.setImageContentVisible(true)
         progressContainer.isVisible = true
     }
 
@@ -274,6 +288,7 @@ class WebtoonPageHolder(
                 if (this@WebtoonPageHolder.page !== expectedPage) return@withUIContext
                 spreadDimensions?.let { (width, height) -> setSpreadImageDimensions(width, height) }
                 viewer.onSpreadPageOrientationReady(expectedPage, spreadOrientation)
+                frame.setImageContentVisible(!spreadPending)
                 frame.setImage(
                     source,
                     isAnimated,
@@ -335,6 +350,14 @@ class WebtoonPageHolder(
      */
     private fun setError() {
         progressContainer.isVisible = false
+        page?.let { current ->
+            if (
+                spreadPending &&
+                viewer.config.dualPagePresentationMode == DualPagePresentationMode.SPREAD
+            ) {
+                viewer.onSpreadPageOrientationReady(current, false)
+            }
+        }
         initErrorLayout()
     }
 
@@ -342,7 +365,8 @@ class WebtoonPageHolder(
      * Called when the image is decoded and going to be displayed.
      */
     private fun onImageDecoded() {
-        progressContainer.isVisible = false
+        spreadImageDecoded = true
+        progressContainer.isVisible = spreadPending
         removeErrorLayout()
         page?.let { current ->
             viewer.restorePageZoomState(current, this)
