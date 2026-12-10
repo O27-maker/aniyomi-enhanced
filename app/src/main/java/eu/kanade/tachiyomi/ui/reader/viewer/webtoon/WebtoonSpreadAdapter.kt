@@ -134,7 +134,7 @@ internal class WebtoonSpreadAdapter(
                     pageHolder.spreadLayoutHeight,
                     1f,
                 )
-                pageHolder.setSpreadColumn(paired = true, isLeftColumn = index == 0)
+                pageHolder.setSpreadColumn(value = true, isLeftColumn = index == 0)
                 container.addView(pageHolder.itemView)
             }
         }
