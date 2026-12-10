@@ -30,6 +30,15 @@ internal data class WebtoonSpreadPlan<T>(
             override val sourceIndices: List<Int> = listOf(firstSourceIndex, secondSourceIndex)
         }
 
+        data class Pending<T>(
+            val sourceIndex: Int,
+            val item: T,
+            val partnerSourceIndex: Int,
+            val partner: T,
+        ) : Unit<T> {
+            override val sourceIndices: List<Int> = listOf(sourceIndex, partnerSourceIndex)
+        }
+
         data class Boundary<T>(
             val sourceIndex: Int,
             val item: T,
@@ -47,6 +56,7 @@ internal data class WebtoonSpreadPlan<T>(
         val sourceSecondHalf = if (invert) !secondHalf else secondHalf
         return when (unit) {
             is Unit.Single -> unit.sourceIndex
+            is Unit.Pending -> unit.sourceIndex
             is Unit.Boundary -> unit.sourceIndex
             is Unit.Pair -> if (sourceSecondHalf) unit.secondSourceIndex else unit.firstSourceIndex
         }
@@ -56,6 +66,7 @@ internal data class WebtoonSpreadPlan<T>(
         val unit = units.getOrNull(unitIndex) ?: return null
         return when (unit) {
             is Unit.Single -> unit.item
+            is Unit.Pending -> if (preferredSourceIndex == unit.partnerSourceIndex) unit.partner else unit.item
             is Unit.Pair -> when (preferredSourceIndex) {
                 unit.secondSourceIndex -> unit.second
                 else -> unit.first
@@ -73,6 +84,16 @@ internal data class WebtoonSpreadPlan<T>(
                 is Unit.Single -> {
                     if (unit.sourceIndex != nextIndex || items.getOrNull(nextIndex) !== unit.item) return false
                     nextIndex++
+                }
+                is Unit.Pending -> {
+                    if (unit.sourceIndex != nextIndex || unit.partnerSourceIndex != nextIndex + 1) return false
+                    if (
+                        items.getOrNull(nextIndex) !== unit.item ||
+                        items.getOrNull(nextIndex + 1) !== unit.partner
+                    ) {
+                        return false
+                    }
+                    nextIndex += 2
                 }
                 is Unit.Pair -> {
                     if (unit.firstSourceIndex != nextIndex || unit.secondSourceIndex != nextIndex + 1) return false
@@ -118,10 +139,26 @@ internal data class WebtoonSpreadPlan<T>(
                     continue
                 }
                 val next = items.getOrNull(index + 1)
-                val canPairCurrent = canPair(item) && isPortrait(item) == true
-                val canPairNext = next != null && !isBoundary(next) && canPair(next) && isPortrait(next) == true
-                if (canPairCurrent && canPairNext && canPairWithNext(item, next!!)) {
+                val adjacentCanPair = next != null &&
+                    !isBoundary(next) &&
+                    canPair(item) &&
+                    canPair(next) &&
+                    canPairWithNext(item, next)
+                val currentOrientation = if (canPair(item)) isPortrait(item) else false
+                val nextOrientation = if (adjacentCanPair) isPortrait(next!!) else false
+                if (currentOrientation == true && nextOrientation == true) {
                     units += Unit.Pair(index, item, index + 1, next!!)
+                    index += 2
+                } else if (
+                    adjacentCanPair &&
+                    currentOrientation != false &&
+                    nextOrientation != false &&
+                    (currentOrientation == null || nextOrientation == null)
+                ) {
+                    // Keep both pages in one provisional unit until their intrinsic
+                    // dimensions are known. The adapter loads the partner off-screen,
+                    // but does not expose either image as an incorrect single-page row.
+                    units += Unit.Pending(index, item, index + 1, next!!)
                     index += 2
                 } else {
                     units += Unit.Single(index, item)
