@@ -74,6 +74,7 @@ class WebtoonPageHolder(
 
     /** True when this page occupies one half of a Spread row. */
     private var spreadColumn = false
+    private var spreadColumnIsLeft = false
     private var spreadPending = false
     private var spreadImageDecoded = false
     private var spreadImageDimensions: Pair<Int, Int>? = null
@@ -86,8 +87,9 @@ class WebtoonPageHolder(
      * Normal Webtoon pages use the full recycler width for side padding. A Spread
      * column must calculate that padding from its own half-width slot instead.
      */
-    internal fun setSpreadColumn(value: Boolean) {
+    internal fun setSpreadColumn(value: Boolean, isLeftColumn: Boolean = false) {
         spreadColumn = value
+        spreadColumnIsLeft = isLeftColumn
         refreshLayoutParams()
         updateSpreadLayoutHeight()
     }
@@ -113,7 +115,8 @@ class WebtoonPageHolder(
         if (recyclerWidth <= 0) return
         val slotWidth = recyclerWidth / if (spreadColumn) 2 else 1
         val sideMargin = (slotWidth * (viewer.config.sidePadding / 100f)).toInt()
-        val contentWidth = (slotWidth - sideMargin * 2).coerceAtLeast(1)
+        val horizontalMargins = if (spreadColumn) sideMargin else sideMargin * 2
+        val contentWidth = (slotWidth - horizontalMargins).coerceAtLeast(1)
         val imageHeight = (contentWidth.toFloat() * dimensions.second / dimensions.first)
             .toInt()
             .coerceAtLeast(1)
@@ -175,8 +178,14 @@ class WebtoonPageHolder(
 
             val slotWidth = if (spreadColumn) hostRecycler.width / 2 else hostRecycler.width
             val margin = slotWidth * (viewer.config.sidePadding / 100f)
-            marginEnd = margin.toInt()
-            marginStart = margin.toInt()
+            if (spreadColumn) {
+                // Keep only the outside margins; adjacent Spread columns touch at the center.
+                marginStart = if (spreadColumnIsLeft) margin.toInt() else 0
+                marginEnd = if (spreadColumnIsLeft) 0 else margin.toInt()
+            } else {
+                marginStart = margin.toInt()
+                marginEnd = margin.toInt()
+            }
         }
     }
 
