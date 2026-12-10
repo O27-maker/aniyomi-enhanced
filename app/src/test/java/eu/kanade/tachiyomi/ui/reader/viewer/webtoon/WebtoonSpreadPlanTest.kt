@@ -22,7 +22,7 @@ class WebtoonSpreadPlanTest {
     }
 
     @Test
-    fun `landscape and unknown orientation pages remain standalone`() {
+    fun `landscape pages stay single while uncertain portrait candidates wait`() {
         val items = listOf("portrait-a", "landscape", "portrait-b", "unknown", "portrait-c")
         val orientations = mapOf("landscape" to false, "unknown" to null)
         val plan = WebtoonSpreadPlan.create(
@@ -32,9 +32,10 @@ class WebtoonSpreadPlanTest {
         )
 
         assertEquals(
-            listOf(listOf(0), listOf(1), listOf(2), listOf(3), listOf(4)),
+            listOf(listOf(0), listOf(1), listOf(2, 3), listOf(4)),
             plan.units.map { it.sourceIndices },
         )
+        assertTrue(plan.units[2] is WebtoonSpreadPlan.Unit.Pending)
     }
 
     @Test
