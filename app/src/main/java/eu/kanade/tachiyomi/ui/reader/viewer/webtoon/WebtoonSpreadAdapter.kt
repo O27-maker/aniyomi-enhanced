@@ -43,7 +43,9 @@ internal class WebtoonSpreadAdapter(
             when (unit) {
                 is WebtoonSpreadPlan.Unit.Single -> addPage(unit.item as ReaderPage, paired = false)
                 is WebtoonSpreadPlan.Unit.Pending -> {
-                    addPage(unit.item as ReaderPage, paired = false, pending = true)
+                    // Reserve the final two-column geometry while intrinsic dimensions load.
+                    // A full-width pending row would visibly jump when it becomes a Pair.
+                    addPage(unit.item as ReaderPage, paired = true, pending = true)
                     addProbePage(unit.partner as ReaderPage)
                 }
                 is WebtoonSpreadPlan.Unit.Pair -> {
@@ -86,8 +88,14 @@ internal class WebtoonSpreadAdapter(
             boundPages += page
             holder.setSpreadPending(false)
             (holder.itemView.parent as? ViewGroup)?.removeView(holder.itemView)
-            holder.itemView.visibility = android.view.View.GONE
-            holder.itemView.layoutParams = LinearLayout.LayoutParams(0, 0)
+            // INVISIBLE preserves the partner's half-column slot during classification.
+            // GONE collapses it and makes the pending row look like a single full-width page.
+            holder.itemView.visibility = android.view.View.INVISIBLE
+            holder.itemView.layoutParams = LinearLayout.LayoutParams(
+                0,
+                holder.spreadLayoutHeight,
+                1f,
+            )
             container.addView(holder.itemView)
         }
 
