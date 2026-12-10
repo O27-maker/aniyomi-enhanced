@@ -135,6 +135,52 @@ class WebtoonSpreadPlanTest {
         assertEquals(1, plan.sourceIndexAtHorizontalPosition(1, secondHalf = true))
     }
 
+
+    @Test
+    fun `unknown current orientation keeps a possible pair pending`() {
+        val items = listOf("unknown", "portrait")
+        val plan = WebtoonSpreadPlan.create(
+            items = items,
+            isBoundary = { false },
+            isPortrait = { if (it == "unknown") null else true },
+        )
+
+        val pending = plan.units.single() as WebtoonSpreadPlan.Unit.Pending
+        assertEquals(0, pending.sourceIndex)
+        assertEquals("unknown", pending.item)
+        assertEquals(1, pending.partnerSourceIndex)
+        assertEquals("portrait", pending.partner)
+        assertEquals(listOf(0, 1), pending.sourceIndices)
+        assertTrue(plan.matchesSource(items))
+    }
+
+    @Test
+    fun `known portrait current page waits for unknown neighbour`() {
+        val items = listOf("portrait", "unknown")
+        val plan = WebtoonSpreadPlan.create(
+            items = items,
+            isBoundary = { false },
+            isPortrait = { if (it == "unknown") null else true },
+        )
+
+        assertTrue(plan.units.single() is WebtoonSpreadPlan.Unit.Pending)
+        assertEquals("unknown", plan.sourceItemAt(0, preferredSourceIndex = 1))
+    }
+
+    @Test
+    fun `known landscape page does not wait for unknown neighbour`() {
+        val items = listOf("landscape", "unknown")
+        val plan = WebtoonSpreadPlan.create(
+            items = items,
+            isBoundary = { false },
+            isPortrait = { if (it == "unknown") null else false },
+        )
+
+        assertTrue(plan.units.first() is WebtoonSpreadPlan.Unit.Single)
+        assertFalse(plan.units.first() is WebtoonSpreadPlan.Unit.Pending)
+        assertEquals(listOf(listOf(0), listOf(1)), plan.units.map { it.sourceIndices })
+    }
+
     @Test
     fun `source retention membership uses exact object identity`() {
         val original = String(charArrayOf('p', 'a', 'g', 'e'))
