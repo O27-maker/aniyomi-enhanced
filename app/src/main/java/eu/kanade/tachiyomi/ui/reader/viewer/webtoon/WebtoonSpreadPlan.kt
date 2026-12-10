@@ -56,7 +56,7 @@ internal data class WebtoonSpreadPlan<T>(
         val sourceSecondHalf = if (invert) !secondHalf else secondHalf
         return when (unit) {
             is Unit.Single -> unit.sourceIndex
-            is Unit.Pending -> unit.sourceIndex
+            is Unit.Pending -> if (sourceSecondHalf) unit.partnerSourceIndex else unit.sourceIndex
             is Unit.Boundary -> unit.sourceIndex
             is Unit.Pair -> if (sourceSecondHalf) unit.secondSourceIndex else unit.firstSourceIndex
         }
