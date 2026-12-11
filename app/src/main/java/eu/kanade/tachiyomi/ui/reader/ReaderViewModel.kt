@@ -57,6 +57,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.lang.launchIO
@@ -81,6 +83,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.Instant
 import java.util.Date
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Presenter used by the activity to perform background operations.
@@ -108,6 +111,13 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private val mutableState = MutableStateFlow(State())
     val state = mutableState.asStateFlow()
+
+    // Serialize ChapterLoader access and prevent an older page-selection load from
+    // replacing a chapter requested more recently by scrolling or the toolbar.
+    private val chapterLoadMutex = Mutex()
+    private val chapterSelectionGeneration = AtomicLong()
+    private var pendingChapterActivation: ReaderChapter? = null
+    private var pendingAdjacentChapter: ReaderChapter? = null
 
     private var retainedPageViewportState: ReaderPageViewportState? = null
 
@@ -317,7 +327,8 @@ class ReaderViewModel @JvmOverloads constructor(
     private suspend fun loadChapter(
         loader: ChapterLoader,
         chapter: ReaderChapter,
-    ): ViewerChapters {
+        selectionGeneration: Long? = null,
+    ): ViewerChapters? = chapterLoadMutex.withLock {
         loader.loadChapter(chapter)
 
         val chapterPos = chapterList.indexOf(chapter)
@@ -327,20 +338,26 @@ class ReaderViewModel @JvmOverloads constructor(
             chapterList.getOrNull(chapterPos + 1),
         )
 
+        var committed = false
         withUIContext {
-            mutableState.update {
-                // Add new references first to avoid unnecessary recycling
-                newChapters.ref()
-                it.viewerChapters?.unref()
+            // A slow request may finish after the reader has already selected another
+            // chapter. Its pages may be cached, but it must not replace the active chapter.
+            if (selectionGeneration == null || selectionGeneration == chapterSelectionGeneration.get()) {
+                mutableState.update {
+                    // Add new references first to avoid unnecessary recycling
+                    newChapters.ref()
+                    it.viewerChapters?.unref()
 
-                chapterToDownload = cancelQueuedDownloads(newChapters.currChapter)
-                it.copy(
-                    viewerChapters = newChapters,
-                    bookmarked = newChapters.currChapter.chapter.bookmark,
-                )
+                    chapterToDownload = cancelQueuedDownloads(newChapters.currChapter)
+                    it.copy(
+                        viewerChapters = newChapters,
+                        bookmarked = newChapters.currChapter.chapter.bookmark,
+                    )
+                }
+                committed = true
             }
         }
-        return newChapters
+        newChapters.takeIf { committed }
     }
 
     /**
@@ -349,7 +366,10 @@ class ReaderViewModel @JvmOverloads constructor(
      */
     private fun loadNewChapter(chapter: ReaderChapter) {
         val loader = loader ?: return
+        if (pendingAdjacentChapter != null || pendingChapterActivation === chapter) return
 
+        pendingChapterActivation = chapter
+        val generation = chapterSelectionGeneration.incrementAndGet()
         viewModelScope.launchIO {
             logcat { "Loading ${chapter.chapter.url}" }
 
@@ -357,12 +377,16 @@ class ReaderViewModel @JvmOverloads constructor(
             restartReadTimer()
 
             try {
-                loadChapter(loader, chapter)
+                loadChapter(loader, chapter, generation)
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     throw e
                 }
                 logcat(LogPriority.ERROR, e)
+            } finally {
+                if (pendingChapterActivation === chapter && generation == chapterSelectionGeneration.get()) {
+                    pendingChapterActivation = null
+                }
             }
         }
     }
@@ -372,17 +396,21 @@ class ReaderViewModel @JvmOverloads constructor(
      */
     private suspend fun loadAdjacent(chapter: ReaderChapter): Boolean {
         // Ignore repeated toolbar presses while another adjacent chapter is loading.
-        if (state.value.isLoadingAdjacentChapter) return false
+        if (state.value.isLoadingAdjacentChapter || pendingAdjacentChapter != null) return false
         val loader = loader ?: return false
+        val generation = chapterSelectionGeneration.incrementAndGet()
+        pendingAdjacentChapter = chapter
+        pendingChapterActivation = chapter
 
         logcat { "Loading adjacent ${chapter.chapter.url}" }
 
         mutableState.update { it.copy(isLoadingAdjacentChapter = true) }
+        var loaded = false
         return try {
-            withIOContext {
-                loadChapter(loader, chapter)
+            loaded = withIOContext {
+                loadChapter(loader, chapter, generation) != null
             }
-            true
+            loaded
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e
@@ -390,6 +418,8 @@ class ReaderViewModel @JvmOverloads constructor(
             logcat(LogPriority.ERROR, e)
             false
         } finally {
+            if (!loaded && pendingAdjacentChapter === chapter) pendingAdjacentChapter = null
+            if (pendingChapterActivation === chapter) pendingChapterActivation = null
             mutableState.update { it.copy(isLoadingAdjacentChapter = false) }
         }
     }
@@ -453,6 +483,21 @@ class ReaderViewModel @JvmOverloads constructor(
         }
 
         val selectedChapter = page.chapter
+
+        // While a toolbar chapter change is being applied, ignore callbacks from the
+        // old viewport. Only a page from the requested chapter can complete the handoff.
+        val adjacentTarget = pendingAdjacentChapter
+        if (adjacentTarget != null && selectedChapter !== adjacentTarget) return
+        if (adjacentTarget === selectedChapter) pendingAdjacentChapter = null
+
+        // If scrolling moved away from a chapter whose load is still in flight, invalidate
+        // that request so it cannot later overwrite the newly selected chapter.
+        val pendingTarget = pendingChapterActivation
+        if (pendingTarget != null && pendingTarget !== selectedChapter && adjacentTarget == null) {
+            pendingChapterActivation = null
+            chapterSelectionGeneration.incrementAndGet()
+        }
+
         val pages = selectedChapter.pages ?: return
 
         // Save last page read and mark as read if needed
