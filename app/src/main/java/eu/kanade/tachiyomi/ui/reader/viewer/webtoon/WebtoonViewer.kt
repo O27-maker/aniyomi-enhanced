@@ -463,7 +463,11 @@ class WebtoonViewer(
             }
             val newDisplay = sourceAnchor?.let(projection::displayIndexForSource)
                 ?: firstVisible.takeIf { it >= 0 }
-            if (newDisplay != null && newDisplay >= 0) {
+            // notifyDataSetChanged can preserve the current layout anchor when its
+            // display position is unchanged. Avoid issuing a redundant scroll command:
+            // during rapid continuous scrolling it can snap the reader back to an older
+            // pixel offset even though no positional correction is needed.
+            if (newDisplay != null && newDisplay >= 0 && newDisplay != firstVisible) {
                 manager.scrollToPositionWithOffset(newDisplay, offset)
             }
             projection.endProjectionRefreshAndPrune()
