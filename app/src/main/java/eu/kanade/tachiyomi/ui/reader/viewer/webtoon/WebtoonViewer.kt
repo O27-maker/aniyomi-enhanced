@@ -90,6 +90,9 @@ class WebtoonViewer(
     private val spreadOrientations = IdentityHashMap<ReaderPage, Boolean?>()
     private var spreadPreferredSourceIndex: Int? = null
 
+    /** Structural regrouping waits until a fast continuous scroll has settled. */
+    private var spreadProjectionRefreshPending = false
+
     /** Invalidates orientation/layout work queued by an older Spread host. */
     private var spreadGeneration = 0L
 
@@ -307,6 +310,13 @@ class WebtoonViewer(
                     val item = projection.sourceItemAt(last)
                     if (item is ChapterTransition.Next && item.to == null) activity.showMenu()
                 }
+
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE && spreadProjectionRefreshPending) {
+                        spreadProjectionRefreshPending = false
+                        applySpreadProjectionRefresh(host, spreadGeneration)
+                    }
+                }
             },
         )
         host.tapListener = { event ->
@@ -384,13 +394,7 @@ class WebtoonViewer(
             if (expectedGeneration != spreadGeneration || host !== spreadRecycler) return@post
             if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return@post
             if (adapter.items.none { it === page } || spreadOrientations[page] != isPortrait) return@post
-            val manager = spreadLayoutManager ?: return@post
             val projection = spreadAdapter ?: return@post
-            val firstVisible = manager.findFirstVisibleItemPosition()
-            val sourceAnchor = projection.sourceIndexAt(firstVisible)
-            val selectedSource = adapter.items.indexOfFirst { it === currentPage }.takeIf { it >= 0 }
-            val anchorView = manager.findViewByPosition(firstVisible)
-            val offset = anchorView?.top ?: 0
             val previousPlan = spreadPlan ?: return@post
             val nextPlan = createSpreadPlan()
             if (nextPlan == previousPlan) return@post
@@ -401,31 +405,68 @@ class WebtoonViewer(
             val previousUnit = previousPlan.units.getOrNull(previousDisplay)
             val nextUnit = nextPlan.units.getOrNull(nextDisplay)
 
-            // Pending and Pair use the exact same visible two-holder row. Only
-            // update the source mapping here; rebuilding or rebinding would recreate
-            // the late single-to-pair flash that the provisional row prevents.
+            // A provisional row already owns both page holders. Reveal both together
+            // only after both images have decoded; do not rebind or recreate the row.
             if (
                 previousUnit is WebtoonSpreadPlan.Unit.Pending &&
                 nextUnit is WebtoonSpreadPlan.Unit.Pair &&
                 previousUnit.sourceIndices == nextUnit.sourceIndices
             ) {
                 spreadPlan = nextPlan
+                projection.resolvePendingPair(
+                    previousUnit.item as ReaderPage,
+                    previousUnit.partner as ReaderPage,
+                )
                 return@post
             }
 
-            // A wide page (or an ineligible neighbour) changes row count/geometry.
-            // Keep the existing anchor while rebuilding only for those structural cases.
-            spreadPlan = nextPlan
-            projection.beginProjectionRefresh()
-            projection.notifyDataSetChanged()
-            val newDisplay = sourceAnchor?.let(projection::displayIndexForSource) ?: firstVisible
-            if (newDisplay >= 0) manager.scrollToPositionWithOffset(newDisplay, offset)
-            selectedSource?.let { onSpreadScrolled(projection.displayIndexForSource(it), it) }
-            host.post {
-                if (expectedGeneration == spreadGeneration && host === spreadRecycler && projection === spreadAdapter) {
-                    projection.endProjectionRefreshAndPrune()
-                }
+            // Wide-page classification changes row count. Defer that structural
+            // update during active scrolling so a late image callback cannot pull the
+            // RecyclerView back to an obsolete anchor or cross a chapter boundary.
+            if (host.scrollState != RecyclerView.SCROLL_STATE_IDLE) {
+                spreadProjectionRefreshPending = true
+                return@post
             }
+            applySpreadProjectionRefresh(host, expectedGeneration)
+        }
+    }
+
+    /**
+     * Apply all queued orientation changes as one anchored projection update.
+     * The anchor is captured at the moment scrolling has settled, not when an image
+     * callback was first queued.
+     */
+    private fun applySpreadProjectionRefresh(host: WebtoonRecyclerView, expectedGeneration: Long) {
+        if (expectedGeneration != spreadGeneration || host !== spreadRecycler) return
+        if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
+        val manager = spreadLayoutManager ?: return
+        val projection = spreadAdapter ?: return
+        val previousPlan = spreadPlan ?: return
+        val nextPlan = createSpreadPlan()
+        if (nextPlan == previousPlan) return
+
+        val firstVisible = manager.findFirstVisibleItemPosition()
+        val anchorView = manager.findViewByPosition(firstVisible)
+        val sourceAnchor = projection.sourceIndexAt(firstVisible)
+            ?: (currentPage as? ReaderPage)?.let { page ->
+                adapter.items.indexOfFirst { it === page }.takeIf { it >= 0 }
+            }
+        val offset = anchorView?.top ?: 0
+
+        spreadPlan = nextPlan
+        projection.beginProjectionRefresh()
+        projection.notifyDataSetChanged()
+        host.post {
+            if (expectedGeneration != spreadGeneration || host !== spreadRecycler || projection !== spreadAdapter) {
+                projection.endProjectionRefreshAndPrune()
+                return@post
+            }
+            val newDisplay = sourceAnchor?.let(projection::displayIndexForSource)
+                ?: firstVisible.takeIf { it >= 0 }
+            if (newDisplay != null && newDisplay >= 0) {
+                manager.scrollToPositionWithOffset(newDisplay, offset)
+            }
+            projection.endProjectionRefreshAndPrune()
         }
     }
 
