@@ -181,9 +181,12 @@ class WebtoonPageHolder(
         val params = frame.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         val slotWidth = if (spreadColumn) hostRecycler.width / 2 else hostRecycler.width
         val margin = slotWidth * (viewer.config.sidePadding / 100f)
-        // Spread columns are positioned physically by the row adapter. Use physical
-        // left/right margins as well: logical start/end margins reverse in RTL layouts and
-        // would put the padding on the inner edge, recreating a center gutter.
+        // Spread columns are positioned physically by the row adapter. Clear any
+        // logical margins left on recycled MarginLayoutParams before applying the
+        // physical outer-edge padding; stale start/end margins otherwise leave a
+        // persistent gutter between the two columns.
+        params.setMarginStart(0)
+        params.setMarginEnd(0)
         if (spreadColumn) {
             params.leftMargin = if (spreadColumnIsLeft) margin.toInt() else 0
             params.rightMargin = if (spreadColumnIsLeft) 0 else margin.toInt()
