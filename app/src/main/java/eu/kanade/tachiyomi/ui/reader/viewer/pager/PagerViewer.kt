@@ -653,9 +653,11 @@ abstract class PagerViewer(
         // Toolbar navigation may request page zero before the chapter update reaches this
         // adapter, or while a swipe is still settling. Resolve that request only after the
         // new source sequence and its presentation have both been installed.
-        val pendingPage = pendingChapterPageSelection?.takeIf { page ->
+        val pendingPageCandidate = pendingChapterPageSelection
+        val pendingPage = pendingPageCandidate?.takeIf { page ->
             page.chapter === chapters.currChapter && adapter.items.any { it === page }
         }
+        if (pendingPageCandidate != null && pendingPage == null) pendingChapterPageSelection = null
         if (pendingPage != null) {
             pendingChapterPageSelection = null
             moveToPage(pendingPage)
