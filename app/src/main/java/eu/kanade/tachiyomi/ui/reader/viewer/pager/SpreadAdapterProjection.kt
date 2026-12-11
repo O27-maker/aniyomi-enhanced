@@ -23,8 +23,8 @@ internal data class SpreadAdapterProjection<T>(
     companion object {
         /**
          * Build a reader-aware projection. Chapter transitions and inserted split pages
-         * are always standalone. Only adjacent regular pages with known portrait geometry
-         * may be paired; unknown dimensions remain standalone.
+         * are always standalone. Adjacent regular pages are provisionally paired while
+         * orientation is unknown; a decoded landscape page is separated on the next rebuild.
          */
         fun buildReaderPages(
             adapterItems: List<Any>,
@@ -36,7 +36,7 @@ internal data class SpreadAdapterProjection<T>(
             adapterItems = adapterItems,
             selectedAdapterIndex = selectedAdapterIndex,
             isBoundary = { it is ChapterTransition },
-            canPair = { item -> item is ReaderPage && item !is InsertPage && isPortraitPage(item) == true },
+            canPair = { item -> item is ReaderPage && item !is InsertPage && isPortraitPage(item) != false },
             canPairTogether = { first, second ->
                 val firstPage = first as? ReaderPage
                 val secondPage = second as? ReaderPage
