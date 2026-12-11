@@ -384,8 +384,10 @@ class ReaderViewModel @JvmOverloads constructor(
                 }
                 logcat(LogPriority.ERROR, e)
             } finally {
-                if (pendingChapterActivation === chapter && generation == chapterSelectionGeneration.get()) {
-                    pendingChapterActivation = null
+                withUIContext {
+                    if (pendingChapterActivation === chapter && generation == chapterSelectionGeneration.get()) {
+                        pendingChapterActivation = null
+                    }
                 }
             }
         }
