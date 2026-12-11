@@ -93,6 +93,9 @@ class WebtoonViewer(
     /** Structural regrouping waits until a fast continuous scroll has settled. */
     private var spreadProjectionRefreshPending = false
 
+    /** Changes whenever the user moves the Spread viewport. */
+    private var spreadScrollGeneration = 0L
+
     /** Invalidates orientation/layout work queued by an older Spread host. */
     private var spreadGeneration = 0L
 
@@ -302,6 +305,7 @@ class WebtoonViewer(
         host.addOnScrollListener(
             object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    spreadScrollGeneration++
                     onSpreadScrolled()
                     if ((dy > threshold || dy < -threshold) && activity.viewModel.state.value.menuVisible) {
                         activity.hideMenu()
@@ -457,6 +461,7 @@ class WebtoonViewer(
                 adapter.items.indexOfFirst { it === page }.takeIf { it >= 0 }
             }
         val offset = anchorView?.top ?: 0
+        val scrollGenerationAtRefresh = spreadScrollGeneration
 
         spreadPlan = nextPlan
         projection.beginProjectionRefresh()
@@ -468,11 +473,16 @@ class WebtoonViewer(
             }
             val newDisplay = sourceAnchor?.let(projection::displayIndexForSource)
                 ?: firstVisible.takeIf { it >= 0 }
-            // notifyDataSetChanged can preserve the current layout anchor when its
-            // display position is unchanged. Avoid issuing a redundant scroll command:
-            // during rapid continuous scrolling it can snap the reader back to an older
-            // pixel offset even though no positional correction is needed.
-            if (newDisplay != null && newDisplay >= 0 && newDisplay != firstVisible) {
+            // The adapter update is asynchronous. If the user resumes scrolling before
+            // this posted correction runs, the captured anchor is already stale. Applying
+            // it would snap the reader back to a previously loaded page (sometimes across
+            // a chapter boundary). Only restore the anchor when the viewport has remained
+            // completely still since the refresh began.
+            val viewportUnchanged =
+                host.scrollState == RecyclerView.SCROLL_STATE_IDLE &&
+                    spreadScrollGeneration == scrollGenerationAtRefresh &&
+                    manager.findFirstVisibleItemPosition() == firstVisible
+            if (viewportUnchanged && newDisplay != null && newDisplay >= 0 && newDisplay != firstVisible) {
                 manager.scrollToPositionWithOffset(newDisplay, offset)
             }
             projection.endProjectionRefreshAndPrune()
