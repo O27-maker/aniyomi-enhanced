@@ -52,7 +52,9 @@ internal class WebtoonSpreadAdapter(
                         listOf(unit.item, unit.partner)
                     }
                     ordered.forEachIndexed { index, page ->
-                        addPage(page as ReaderPage, paired = true, leftColumn = index == 0)
+                        // Keep both provisional cells hidden behind their own loading
+                        // indicators until both images are decoded and the pair is final.
+                        addPage(page as ReaderPage, paired = true, pending = true, leftColumn = index == 0)
                     }
                 }
                 is WebtoonSpreadPlan.Unit.Pair -> {
@@ -129,6 +131,16 @@ internal class WebtoonSpreadAdapter(
 
     private fun releasePageHolder(page: ReaderPage) {
         pageHolderCache.remove(page)?.recycle()
+    }
+
+    /**
+     * Reveal a provisional row only after both pages have decoded. This updates the
+     * existing holders in place; notifying/rebinding the row here would restart image
+     * loading and recreate the single-to-pair flash.
+     */
+    fun resolvePendingPair(first: ReaderPage, second: ReaderPage) {
+        pageHolderCache[first]?.setSpreadPending(false)
+        pageHolderCache[second]?.setSpreadPending(false)
     }
 
     fun isPreservingHolders(): Boolean = preservingHoldersForProjectionRefresh
