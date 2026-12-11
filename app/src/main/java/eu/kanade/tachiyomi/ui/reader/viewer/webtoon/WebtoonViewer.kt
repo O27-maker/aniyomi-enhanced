@@ -849,7 +849,9 @@ class WebtoonViewer(
         adapter.setChapters(chapters, forcePrevTransition, forceNextTransition)
         pageZoomStates.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
 
-        val pendingPage = pendingChapterPageSelection?.takeIf { it.chapter === chapters.currChapter }
+        val pendingPageCandidate = pendingChapterPageSelection
+        val pendingPage = pendingPageCandidate?.takeIf { it.chapter === chapters.currChapter }
+        if (pendingPageCandidate != null && pendingPage == null) pendingChapterPageSelection = null
         val requestedPage = pendingPage ?: chapters.currChapter.pages?.let { pages ->
             pages.getOrNull(chapters.currChapter.requestedPage.coerceAtLeast(0)) ?: pages.lastOrNull()
         }
