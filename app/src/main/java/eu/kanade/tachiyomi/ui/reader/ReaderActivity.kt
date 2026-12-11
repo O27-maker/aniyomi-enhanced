@@ -410,9 +410,9 @@ class ReaderActivity : BaseActivity() {
                 viewer = state.viewer,
 
                 onNextChapter = ::loadNextChapter,
-                enabledNext = state.viewerChapters?.nextChapter != null,
+                enabledNext = state.viewerChapters?.nextChapter != null && !state.isLoadingAdjacentChapter,
                 onPreviousChapter = ::loadPreviousChapter,
-                enabledPrevious = state.viewerChapters?.prevChapter != null,
+                enabledPrevious = state.viewerChapters?.prevChapter != null && !state.isLoadingAdjacentChapter,
                 currentPage = state.currentPage,
                 totalPages = state.totalPages,
                 onPageIndexChange = {
@@ -666,8 +666,9 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadNextChapter() {
         lifecycleScope.launch {
-            viewModel.loadNextChapter()
-            moveToPageIndex(0)
+            if (viewModel.loadNextChapter()) {
+                moveToPageIndex(0)
+            }
         }
     }
 
@@ -677,8 +678,9 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadPreviousChapter() {
         lifecycleScope.launch {
-            viewModel.loadPreviousChapter()
-            moveToPageIndex(0)
+            if (viewModel.loadPreviousChapter()) {
+                moveToPageIndex(0)
+            }
         }
     }
 
