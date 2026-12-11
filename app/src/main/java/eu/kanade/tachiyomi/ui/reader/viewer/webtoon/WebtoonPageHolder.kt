@@ -184,8 +184,6 @@ class WebtoonPageHolder(
         // Spread columns are positioned physically by the row adapter. Use physical
         // left/right margins as well: logical start/end margins reverse in RTL layouts and
         // would put the padding on the inner edge, recreating a center gutter.
-        params.marginStart = ViewGroup.MarginLayoutParams.UNDEFINED_MARGIN
-        params.marginEnd = ViewGroup.MarginLayoutParams.UNDEFINED_MARGIN
         if (spreadColumn) {
             params.leftMargin = if (spreadColumnIsLeft) margin.toInt() else 0
             params.rightMargin = if (spreadColumnIsLeft) 0 else margin.toInt()
