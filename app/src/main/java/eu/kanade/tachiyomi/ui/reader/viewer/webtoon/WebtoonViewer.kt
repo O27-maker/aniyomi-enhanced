@@ -95,6 +95,7 @@ class WebtoonViewer(
 
     /** Changes whenever the user moves the Spread viewport. */
     private var spreadScrollGeneration = 0L
+    private var spreadScrollDirection = 0
 
     /** Invalidates orientation/layout work queued by an older Spread host. */
     private var spreadGeneration = 0L
@@ -277,6 +278,7 @@ class WebtoonViewer(
 
     private fun installSpreadHost(initialSourceIndex: Int?) {
         spreadGeneration++
+        spreadScrollDirection = 0
         // A chapter handoff replaces the source sequence and its projection. Do not
         // carry a deferred regroup request from the previous chapter into the new one:
         // its eventual idle callback could otherwise re-anchor the new chapter using
@@ -309,6 +311,7 @@ class WebtoonViewer(
             object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     spreadScrollGeneration++
+                    if (dy != 0) spreadScrollDirection = dy.compareTo(0)
                     onSpreadScrolled()
                     if ((dy > threshold || dy < -threshold) && activity.viewModel.state.value.menuVisible) {
                         activity.hideMenu()
@@ -324,9 +327,12 @@ class WebtoonViewer(
                 }
 
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                    if (newState == RecyclerView.SCROLL_STATE_IDLE && spreadProjectionRefreshPending) {
-                        spreadProjectionRefreshPending = false
-                        applySpreadProjectionRefresh(host, spreadGeneration)
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        spreadScrollDirection = 0
+                        if (spreadProjectionRefreshPending) {
+                            spreadProjectionRefreshPending = false
+                            applySpreadProjectionRefresh(host, spreadGeneration)
+                        }
                     }
                 }
             },
@@ -498,9 +504,25 @@ class WebtoonViewer(
         val position = displayPosition ?: manager.findLastEndVisibleItemPosition()
         val preferred = preferredSourceIndex ?: spreadPreferredSourceIndex
             ?.takeIf { projection.displayIndexForSource(it) == position }
-            ?: projection.lastSourceIndexAt(position)
+        val sourceIndex = preferred ?: projection.lastSourceIndexAt(position)
         spreadPreferredSourceIndex = null
-        val item = projection.sourceItemAt(position, preferred) ?: return
+
+        if (displayPosition == null && manager.scrollState != RecyclerView.SCROLL_STATE_IDLE && sourceIndex != null) {
+            val currentSourceIndex = currentPage?.let { page ->
+                adapter.items.indexOfFirst { it === page }
+            } ?: -1
+            if (
+                !WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                    currentSourceIndex,
+                    sourceIndex,
+                    spreadScrollDirection,
+                )
+            ) {
+                return
+            }
+        }
+
+        val item = projection.sourceItemAt(position, sourceIndex) ?: return
         if (currentPage === item) return
         val allowPreload = checkAllowPreload(item as? ReaderPage)
         currentPage = item
@@ -525,6 +547,7 @@ class WebtoonViewer(
         spreadOrientations.clear()
         spreadRecycler = null
         spreadLayoutManager = null
+        spreadScrollDirection = 0
     }
 
     private fun disposeSplitScrollHost() {
