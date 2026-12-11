@@ -835,8 +835,15 @@ class WebtoonViewer(
      */
     override fun setChapters(chapters: ViewerChapters) {
         val firstLayout = recycler.isGone
-        val forceTransition = config.alwaysShowChapterTransition || currentPage is ChapterTransition
-        adapter.setChapters(chapters, forceTransition)
+        // Preserve only the transition that is currently being crossed. A Next transition
+        // from the active chapter must not force the previous chapter's transition back
+        // into the refreshed source list (and vice versa).
+        val activeTransition = currentPage as? ChapterTransition
+        val forcePrevTransition = config.alwaysShowChapterTransition ||
+            (activeTransition is ChapterTransition.Prev && activeTransition.from === chapters.currChapter)
+        val forceNextTransition = config.alwaysShowChapterTransition ||
+            (activeTransition is ChapterTransition.Next && activeTransition.from === chapters.currChapter)
+        adapter.setChapters(chapters, forcePrevTransition, forceNextTransition)
         pageZoomStates.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
 
         val requestedPage = chapters.currChapter.pages?.let { pages ->
