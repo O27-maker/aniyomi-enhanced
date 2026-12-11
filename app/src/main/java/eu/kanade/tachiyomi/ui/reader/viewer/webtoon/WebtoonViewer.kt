@@ -881,6 +881,7 @@ class WebtoonViewer(
 
         if (pendingPage != null && config.dualPagePresentationMode == DualPagePresentationMode.NONE) {
             moveToPage(pendingPage)
+            recycler.isVisible = true
         } else if (firstLayout) {
             logcat { "Recycler first layout" }
             val pages = chapters.currChapter.pages ?: return
