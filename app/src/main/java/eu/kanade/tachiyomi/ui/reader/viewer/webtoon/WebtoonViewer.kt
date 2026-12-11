@@ -271,6 +271,11 @@ class WebtoonViewer(
 
     private fun installSpreadHost(initialSourceIndex: Int?) {
         spreadGeneration++
+        // A chapter handoff replaces the source sequence and its projection. Do not
+        // carry a deferred regroup request from the previous chapter into the new one:
+        // its eventual idle callback could otherwise re-anchor the new chapter using
+        // a stale projection-refresh request from the previous chapter's final pages.
+        spreadProjectionRefreshPending = false
         val host = spreadRecycler ?: WebtoonRecyclerView(activity).also { spreadRecycler = it }
         val manager = spreadLayoutManager
             ?: WebtoonLayoutManager(activity, scrollDistance).also { spreadLayoutManager = it }
