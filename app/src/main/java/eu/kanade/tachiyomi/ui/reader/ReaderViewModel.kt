@@ -457,7 +457,9 @@ class ReaderViewModel @JvmOverloads constructor(
         val loader = loader ?: return
         try {
             logcat { "Preloading ${chapter.chapter.url}" }
-            loader.loadChapter(chapter)
+            chapterLoadMutex.withLock {
+                loader.loadChapter(chapter)
+            }
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e
