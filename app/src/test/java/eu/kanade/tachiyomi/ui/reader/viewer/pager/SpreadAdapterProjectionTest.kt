@@ -130,7 +130,7 @@ class SpreadAdapterProjectionTest {
     }
 
     @Test
-    fun readerProjectionDoesNotPairAcrossPagesWithUnknownOrientation() {
+    fun readerProjectionProvisionallyPairsAdjacentPagesUntilOrientationIsKnown() {
         val pageA = ReaderPage(0)
         val pageB = ReaderPage(1)
         val pageC = ReaderPage(2)
@@ -149,14 +149,13 @@ class SpreadAdapterProjectionTest {
 
         assertEquals(
             listOf(
-                SpreadAdapterItemMapper.Unit.Single(pageA, 0),
-                SpreadAdapterItemMapper.Unit.Single(pageB, 1),
+                SpreadAdapterItemMapper.Unit.Pair(pageA, 0, pageB, 1),
                 SpreadAdapterItemMapper.Unit.Single(pageC, 2),
                 SpreadAdapterItemMapper.Unit.Single(pageD, 3),
             ),
             projection.units,
         )
-        assertEquals(SpreadAdapterNavigationMap.Anchor(2, 2), projection.selectedAnchor)
+        assertEquals(SpreadAdapterNavigationMap.Anchor(1, 2), projection.selectedAnchor)
     }
 
     @Test
@@ -224,7 +223,7 @@ class SpreadAdapterProjectionTest {
             isPortraitPage = { true },
         )
 
-        assertEquals(SpreadAdapterNavigationMap.Anchor(1, 1), beforeDecode.selectedAnchor)
+        assertEquals(SpreadAdapterNavigationMap.Anchor(0, 1), beforeDecode.selectedAnchor)
         assertEquals(SpreadAdapterNavigationMap.Anchor(0, 1), afterDecode.selectedAnchor)
         assertEquals(1, afterDecode.selectedAnchor?.adapterIndex)
     }
