@@ -113,6 +113,9 @@ abstract class PagerViewer(
     /** Original source index requested by moveToPage while the pager changes display units. */
     private var pendingSourceSelectionIndex: Int? = null
 
+    /** Page requested before a deferred chapter update reaches the pager adapter. */
+    private var pendingChapterPageSelection: ReaderPage? = null
+
     /**
      * Adapter projection changes can synchronously dispatch onPageSelected with an index
      * from the old presentation. Ignore those transient callbacks and resolve the retained
@@ -647,6 +650,18 @@ abstract class PagerViewer(
             }
         }
 
+        // Toolbar navigation may request page zero before the chapter update reaches this
+        // adapter, or while a swipe is still settling. Resolve that request only after the
+        // new source sequence and its presentation have both been installed.
+        val pendingPage = pendingChapterPageSelection?.takeIf { page ->
+            page.chapter === chapters.currChapter && adapter.items.any { it === page }
+        }
+        if (pendingPage != null) {
+            pendingChapterPageSelection = null
+            moveToPage(pendingPage)
+            if (splitScrollHost == null) pager.isVisible = true
+        }
+
         // Select a preprocessed split page only after the new pager/column projection exists.
         // This preserves the adapter's historical landing-page behavior in every presentation.
         insertPageToSelect?.let(::moveToPage)
@@ -657,6 +672,12 @@ abstract class PagerViewer(
      */
     override fun moveToPage(page: ReaderPage) {
         val sourceIndex = adapter.items.indexOfFirst { it === page }
+        if (sourceIndex < 0 && page.chapter === activity.viewModel.state.value.currentChapter) {
+            // The chapter state can update before its StateFlow collector refreshes this adapter.
+            // Retain the exact requested page so toolbar navigation cannot race that refresh.
+            pendingChapterPageSelection = page
+            return
+        }
         if (sourceIndex >= 0 && splitScrollHost != null) {
             if (splitScrollController != null) {
                 splitScrollController?.moveToSourceIndex(sourceIndex)
