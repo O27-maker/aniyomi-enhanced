@@ -110,6 +110,9 @@ class WebtoonViewer(
      */
     private var currentPage: Any? = null
 
+    /** Page requested while the ViewModel has changed chapters but this adapter has not yet refreshed. */
+    private var pendingChapterPageSelection: ReaderPage? = null
+
     private data class SplitScrollViewportAnchor(val page: ReaderPage, val topOffset: Int)
 
     private data class SplitScrollViewportSnapshot(
@@ -846,13 +849,15 @@ class WebtoonViewer(
         adapter.setChapters(chapters, forcePrevTransition, forceNextTransition)
         pageZoomStates.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
 
-        val requestedPage = chapters.currChapter.pages?.let { pages ->
+        val pendingPage = pendingChapterPageSelection?.takeIf { it.chapter === chapters.currChapter }
+        val requestedPage = pendingPage ?: chapters.currChapter.pages?.let { pages ->
             pages.getOrNull(chapters.currChapter.requestedPage.coerceAtLeast(0)) ?: pages.lastOrNull()
         }
         val requestedSourceIndex = requestedPage?.let { page -> adapter.items.indexOfFirst { it === page } }?.takeIf {
             it >=
                 0
         }
+        if (pendingPage != null) pendingChapterPageSelection = null
         when (config.dualPagePresentationMode) {
             DualPagePresentationMode.SPLIT_SCROLL -> {
                 disposeSpreadHost()
@@ -874,7 +879,9 @@ class WebtoonViewer(
             }
         }
 
-        if (firstLayout) {
+        if (pendingPage != null && config.dualPagePresentationMode == DualPagePresentationMode.NONE) {
+            moveToPage(pendingPage)
+        } else if (firstLayout) {
             logcat { "Recycler first layout" }
             val pages = chapters.currChapter.pages ?: return
             val requestedPage = chapters.currChapter.requestedPage.coerceAtLeast(0)
@@ -889,6 +896,12 @@ class WebtoonViewer(
      */
     override fun moveToPage(page: ReaderPage) {
         val position = adapter.items.indexOfFirst { it === page }
+        if (position == -1 && page.chapter === activity.viewModel.state.value.currentChapter) {
+            // Toolbar navigation can request page zero before the StateFlow collector has
+            // delivered the new chapter to this viewer. Keep that exact page until setChapters.
+            pendingChapterPageSelection = page
+            return
+        }
         if (position != -1 && config.dualPagePresentationMode == DualPagePresentationMode.SPLIT_SCROLL) {
             splitScrollController?.moveToSourceIndex(position)
             return
