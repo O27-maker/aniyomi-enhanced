@@ -500,6 +500,7 @@ class WebtoonViewer(
 
     private fun onSpreadScrolled(displayPosition: Int? = null, preferredSourceIndex: Int? = null) {
         val manager = spreadLayoutManager ?: return
+        val host = spreadRecycler ?: return
         val projection = spreadAdapter ?: return
         val position = displayPosition ?: manager.findLastEndVisibleItemPosition()
         val preferred = preferredSourceIndex ?: spreadPreferredSourceIndex
@@ -507,7 +508,7 @@ class WebtoonViewer(
         val sourceIndex = preferred ?: projection.lastSourceIndexAt(position)
         spreadPreferredSourceIndex = null
 
-        if (displayPosition == null && manager.scrollState != RecyclerView.SCROLL_STATE_IDLE && sourceIndex != null) {
+        if (displayPosition == null && host.scrollState != RecyclerView.SCROLL_STATE_IDLE && sourceIndex != null) {
             val currentSourceIndex = currentPage?.let { page ->
                 adapter.items.indexOfFirst { it === page }
             } ?: -1
