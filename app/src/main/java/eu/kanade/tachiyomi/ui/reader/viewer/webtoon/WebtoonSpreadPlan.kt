@@ -39,6 +39,16 @@ internal data class WebtoonSpreadPlan<T>(
             override val sourceIndices: List<Int> = listOf(sourceIndex, partnerSourceIndex)
         }
 
+        /** A fixed two-page source row rendered vertically when either page is wide. */
+        data class Stack<T>(
+            val firstSourceIndex: Int,
+            val first: T,
+            val secondSourceIndex: Int,
+            val second: T,
+        ) : Unit<T> {
+            override val sourceIndices: List<Int> = listOf(firstSourceIndex, secondSourceIndex)
+        }
+
         data class Boundary<T>(
             val sourceIndex: Int,
             val item: T,
@@ -57,6 +67,7 @@ internal data class WebtoonSpreadPlan<T>(
         return when (unit) {
             is Unit.Single -> unit.sourceIndex
             is Unit.Pending -> if (sourceSecondHalf) unit.partnerSourceIndex else unit.sourceIndex
+            is Unit.Stack -> if (sourceSecondHalf) unit.secondSourceIndex else unit.firstSourceIndex
             is Unit.Boundary -> unit.sourceIndex
             is Unit.Pair -> if (sourceSecondHalf) unit.secondSourceIndex else unit.firstSourceIndex
         }
@@ -68,6 +79,10 @@ internal data class WebtoonSpreadPlan<T>(
             is Unit.Single -> unit.item
             is Unit.Pending -> if (preferredSourceIndex == unit.partnerSourceIndex) unit.partner else unit.item
             is Unit.Pair -> when (preferredSourceIndex) {
+                unit.secondSourceIndex -> unit.second
+                else -> unit.first
+            }
+            is Unit.Stack -> when (preferredSourceIndex) {
                 unit.secondSourceIndex -> unit.second
                 else -> unit.first
             }
@@ -95,11 +110,26 @@ internal data class WebtoonSpreadPlan<T>(
                     }
                     nextIndex += 2
                 }
-                is Unit.Pair -> {
-                    if (unit.firstSourceIndex != nextIndex || unit.secondSourceIndex != nextIndex + 1) return false
+                is Unit.Pair, is Unit.Stack -> {
+                    val firstIndex = unit.sourceIndices[0]
+                    val secondIndex = unit.sourceIndices[1]
+                    val firstItem: T
+                    val secondItem: T
+                    when (unit) {
+                        is Unit.Pair -> {
+                            firstItem = unit.first
+                            secondItem = unit.second
+                        }
+                        is Unit.Stack -> {
+                            firstItem = unit.first
+                            secondItem = unit.second
+                        }
+                        else -> error("Unreachable spread unit")
+                    }
+                    if (firstIndex != nextIndex || secondIndex != nextIndex + 1) return false
                     if (
-                        items.getOrNull(nextIndex) !== unit.first ||
-                        items.getOrNull(nextIndex + 1) !== unit.second
+                        items.getOrNull(nextIndex) !== firstItem ||
+                        items.getOrNull(nextIndex + 1) !== secondItem
                     ) {
                         return false
                     }
@@ -155,10 +185,14 @@ internal data class WebtoonSpreadPlan<T>(
                     nextOrientation != false &&
                     (currentOrientation == null || nextOrientation == null)
                 ) {
-                    // Keep both pages in one provisional unit until their intrinsic
-                    // dimensions are known. The adapter loads the partner off-screen,
-                    // but does not expose either image as an incorrect single-page row.
+                    // Reserve this source pair as one row while dimensions are unknown.
                     units += Unit.Pending(index, item, index + 1, next!!)
+                    index += 2
+                } else if (adjacentCanPair && (currentOrientation == false || nextOrientation == false)) {
+                    // Keep row indices stable after a wide page is identified. Reflow the
+                    // same two source pages vertically instead of splitting the pair and
+                    // shifting every later RecyclerView position.
+                    units += Unit.Stack(index, item, index + 1, next!!)
                     index += 2
                 } else {
                     units += Unit.Single(index, item)
