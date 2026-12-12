@@ -67,6 +67,14 @@ internal class WebtoonSpreadAdapter(
                         addPage(page as ReaderPage, paired = true, leftColumn = index == 0)
                     }
                 }
+                is WebtoonSpreadPlan.Unit.Stack -> {
+                    // A wide page makes this reserved source pair a vertical row. Keeping
+                    // both pages inside the same adapter item prevents downstream row
+                    // indices from shifting while the reader is moving through the chapter.
+                    container.orientation = LinearLayout.VERTICAL
+                    addPage(unit.first as ReaderPage, paired = false)
+                    addPage(unit.second as ReaderPage, paired = false)
+                }
                 is WebtoonSpreadPlan.Unit.Boundary -> {
                     container.orientation = LinearLayout.VERTICAL
                     val transition = LinearLayout(container.context)
