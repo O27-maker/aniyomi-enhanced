@@ -214,6 +214,7 @@ class WebtoonSpreadPlanTest {
         assertFalse(plan.matchesSource(listOf("two", "one")))
         assertFalse(plan.matchesSource(listOf("one", "replacement")))
     }
+
     @Test
     fun `scroll selection cannot regress against the active direction`() {
         assertTrue(WebtoonSpreadScrollGuard.shouldAcceptSelection(8, 10, 1))
