@@ -170,7 +170,6 @@ internal data class WebtoonSpreadPlan<T>(
     }
 }
 
-
 /** Rejects stale viewport selections that move opposite to an active continuous scroll. */
 internal object WebtoonSpreadScrollGuard {
     fun shouldAcceptSelection(
