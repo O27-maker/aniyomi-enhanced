@@ -93,8 +93,8 @@ class WebtoonViewer(
     /** Structural regrouping waits until a fast continuous scroll has settled. */
     private var spreadProjectionRefreshPending = false
 
-    /** Changes whenever the user moves the Spread viewport. */
-    private var spreadScrollGeneration = 0L
+    /** Changes only when the user starts a new Spread drag gesture. */
+    private var spreadUserScrollGeneration = 0L
     private var spreadScrollDirection = 0
 
     /** Invalidates orientation/layout work queued by an older Spread host. */
@@ -310,7 +310,6 @@ class WebtoonViewer(
         host.addOnScrollListener(
             object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    spreadScrollGeneration++
                     // Lock the direction for the whole gesture/fling. RecyclerView can
                     // emit zero-delta or stale callbacks during settling; those must not
                     // erase the direction and allow an older page to become active.
@@ -331,6 +330,8 @@ class WebtoonViewer(
 
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                        // Invalidate any pending projection anchor when the user takes control.
+                        spreadUserScrollGeneration++
                         // A new user gesture may legitimately reverse the previous direction.
                         spreadScrollDirection = 0
                     }
@@ -476,7 +477,7 @@ class WebtoonViewer(
                 adapter.items.indexOfFirst { it === page }.takeIf { it >= 0 }
             }
         val offset = anchorView?.top ?: 0
-        val scrollGenerationAtRefresh = spreadScrollGeneration
+        val userScrollGenerationAtRefresh = spreadUserScrollGeneration
 
         spreadPlan = nextPlan
         projection.beginProjectionRefresh()
@@ -493,11 +494,14 @@ class WebtoonViewer(
             // it would snap the reader back to a previously loaded page (sometimes across
             // a chapter boundary). Only restore the anchor when the viewport has remained
             // completely still since the refresh began.
-            val viewportUnchanged =
+            val userHasNotMoved =
                 host.scrollState == RecyclerView.SCROLL_STATE_IDLE &&
-                    spreadScrollGeneration == scrollGenerationAtRefresh &&
-                    manager.findFirstVisibleItemPosition() == firstVisible
-            if (viewportUnchanged && newDisplay != null && newDisplay >= 0 && newDisplay != firstVisible) {
+                    spreadUserScrollGeneration == userScrollGenerationAtRefresh
+            // Always restore by source-page identity, even when the numeric display
+            // position happens to be unchanged. A regroup can put a different source
+            // page at that same row index, which is exactly when RecyclerView's default
+            // positional anchoring produces a sudden jump or magnetic snap.
+            if (userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null) {
                 manager.scrollToPositionWithOffset(newDisplay, offset)
             }
             projection.endProjectionRefreshAndPrune()
