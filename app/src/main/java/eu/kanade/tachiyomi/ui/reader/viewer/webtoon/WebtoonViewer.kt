@@ -311,7 +311,10 @@ class WebtoonViewer(
             object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     spreadScrollGeneration++
-                    if (dy != 0) spreadScrollDirection = dy.compareTo(0)
+                    // Lock the direction for the whole gesture/fling. RecyclerView can
+                    // emit zero-delta or stale callbacks during settling; those must not
+                    // erase the direction and allow an older page to become active.
+                    if (dy != 0 && spreadScrollDirection == 0) spreadScrollDirection = dy.compareTo(0)
                     onSpreadScrolled()
                     if ((dy > threshold || dy < -threshold) && activity.viewModel.state.value.menuVisible) {
                         activity.hideMenu()
@@ -327,8 +330,11 @@ class WebtoonViewer(
                 }
 
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                        // A new user gesture may legitimately reverse the previous direction.
                         spreadScrollDirection = 0
+                    }
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                         if (spreadProjectionRefreshPending) {
                             spreadProjectionRefreshPending = false
                             applySpreadProjectionRefresh(host, spreadGeneration)
@@ -508,7 +514,7 @@ class WebtoonViewer(
         val sourceIndex = preferred ?: projection.lastSourceIndexAt(position)
         spreadPreferredSourceIndex = null
 
-        if (displayPosition == null && host.scrollState != RecyclerView.SCROLL_STATE_IDLE && sourceIndex != null) {
+        if (displayPosition == null && sourceIndex != null && spreadScrollDirection != 0) {
             val currentSourceIndex = currentPage?.let { page ->
                 adapter.items.indexOfFirst { it === page }
             } ?: -1
