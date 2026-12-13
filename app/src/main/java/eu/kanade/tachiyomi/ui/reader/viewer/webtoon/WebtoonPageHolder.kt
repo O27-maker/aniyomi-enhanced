@@ -179,6 +179,10 @@ class WebtoonPageHolder(
         // Update its existing parent LayoutParams instead of replacing them with
         // FrameLayout.LayoutParams (which discards the row's weight and margins).
         val params = frame.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        // A normal Long Strip page must always occupy the full RecyclerView width.
+        // Spread pairs explicitly receive width=0 plus LinearLayout weight from the row
+        // adapter; do not let a recycled half-column width leak into a full-width page.
+        if (!spreadColumn) params.width = MATCH_PARENT
         val slotWidth = if (spreadColumn) hostRecycler.width / 2 else hostRecycler.width
         val margin = slotWidth * (viewer.config.sidePadding / 100f)
         // Spread columns are positioned physically by the row adapter. Clear any
