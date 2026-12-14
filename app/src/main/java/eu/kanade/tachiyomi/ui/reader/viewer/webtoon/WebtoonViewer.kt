@@ -552,6 +552,7 @@ class WebtoonViewer(
 
     private fun disposeSpreadHost() {
         spreadGeneration++
+        pendingSpreadChapterRefresh = null
         spreadRecycler?.apply {
             tapListener = null
             longTapListener = null
@@ -897,7 +898,8 @@ class WebtoonViewer(
         val spreadViewportAnchor = if (
             config.dualPagePresentationMode == DualPagePresentationMode.SPREAD && sameCurrentChapter
         ) {
-            val displayPosition = spreadLayoutManager?.findLastEndVisibleItemPosition() ?: RecyclerView.NO_POSITION
+            val displayPosition =
+                spreadLayoutManager?.findLastEndVisibleItemPosition() ?: RecyclerView.NO_POSITION
             val visibleItem = spreadAdapter?.sourceItemAt(displayPosition)
             when (visibleItem) {
                 is ReaderPage -> visibleItem
