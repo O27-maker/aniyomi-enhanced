@@ -137,9 +137,10 @@ class WebtoonAdapter(val viewer: WebtoonViewer) : RecyclerView.Adapter<RecyclerV
     internal fun createPageHolder(
         hostRecycler: WebtoonRecyclerView,
         isWebtoon: Boolean = true,
+        isSpreadHost: Boolean = false,
     ): WebtoonPageHolder {
         val view = ReaderPageImageView(requireNotNull(readerThemedContext), isWebtoon = isWebtoon)
-        return WebtoonPageHolder(view, viewer, hostRecycler)
+        return WebtoonPageHolder(view, viewer, hostRecycler, isSpreadHost)
     }
 
     /**
