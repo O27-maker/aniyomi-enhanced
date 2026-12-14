@@ -40,6 +40,8 @@ class WebtoonAdapter(val viewer: WebtoonViewer) : RecyclerView.Adapter<RecyclerV
         chapters: ViewerChapters,
         forcePrevTransition: Boolean,
         forceNextTransition: Boolean,
+        suppressPrevTransition: Boolean = false,
+        suppressNextTransition: Boolean = false,
     ) {
         val newItems = mutableListOf<Any>()
 
@@ -59,9 +61,12 @@ class WebtoonAdapter(val viewer: WebtoonViewer) : RecyclerView.Adapter<RecyclerV
 
         // Skip transition page if the chapter is loaded & current page is not a transition page
         if (
-            prevHasMissingChapters ||
-            forcePrevTransition ||
-            chapters.prevChapter?.state !is ReaderChapter.State.Loaded
+            !suppressPrevTransition &&
+                (
+                    prevHasMissingChapters ||
+                        forcePrevTransition ||
+                        chapters.prevChapter?.state !is ReaderChapter.State.Loaded
+                    )
         ) {
             newItems.add(ChapterTransition.Prev(chapters.currChapter, chapters.prevChapter))
         }
@@ -76,9 +81,12 @@ class WebtoonAdapter(val viewer: WebtoonViewer) : RecyclerView.Adapter<RecyclerV
 
         // Add next chapter transition and pages.
         if (
-            nextHasMissingChapters ||
-            forceNextTransition ||
-            chapters.nextChapter?.state !is ReaderChapter.State.Loaded
+            !suppressNextTransition &&
+                (
+                    nextHasMissingChapters ||
+                        forceNextTransition ||
+                        chapters.nextChapter?.state !is ReaderChapter.State.Loaded
+                    )
         ) {
             newItems.add(ChapterTransition.Next(chapters.currChapter, chapters.nextChapter))
         }
