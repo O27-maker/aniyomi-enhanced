@@ -185,7 +185,7 @@ class WebtoonPageHolder(
                     bottomMargin = 15.dpToPx
                 }
                 val width = hostRecycler.width.takeIf { it > 0 }
-                    ?: context.resources.displayMetrics.widthPixels
+                    ?: frame.context.resources.displayMetrics.widthPixels
                 val margin = width * (viewer.config.sidePadding / 100f)
                 marginStart = margin.toInt()
                 marginEnd = margin.toInt()
