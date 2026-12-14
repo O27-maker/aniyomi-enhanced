@@ -274,7 +274,7 @@ class WebtoonViewer(
 
     /** Create a page holder using the reader theme and the active Spread RecyclerView. */
     internal fun createSpreadPageHolder(): WebtoonPageHolder =
-        adapter.createPageHolder(requireNotNull(spreadRecycler), isWebtoon = false)
+        adapter.createPageHolder(requireNotNull(spreadRecycler), isWebtoon = false, isSpreadHost = true)
 
     private fun installSpreadHost(initialSourceIndex: Int?) {
         spreadGeneration++
