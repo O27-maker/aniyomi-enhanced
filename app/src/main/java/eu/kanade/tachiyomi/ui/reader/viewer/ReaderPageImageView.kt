@@ -546,9 +546,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                     // Cropping in Coil as well would apply the same border crop twice and can
                     // remove real page content on images with uneven margins.
                     .cropBorders(false)
-                    // Let Coil use its native decoders for common image formats.
-                    // TachiyomiImageDecoder remains registered as a fallback for
-                    // formats Coil cannot decode natively (AVIF, JXL, and HEIF).
+                    .customDecoder(true)
                     .crossfade(false)
                     .build()
                     .let { request ->
