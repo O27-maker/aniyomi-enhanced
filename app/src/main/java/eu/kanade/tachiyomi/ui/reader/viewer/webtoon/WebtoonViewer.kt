@@ -884,10 +884,16 @@ class WebtoonViewer(
         // side reintroduce its transition during a viewer refresh.
         val suppressPrevTransition = !config.alwaysShowChapterTransition &&
             activeTransition is ChapterTransition.Next &&
-            activeTransition.from === chapters.currChapter
+            (
+                activeTransition.from === chapters.currChapter ||
+                    activeTransition.to === chapters.currChapter
+            )
         val suppressNextTransition = !config.alwaysShowChapterTransition &&
             activeTransition is ChapterTransition.Prev &&
-            activeTransition.from === chapters.currChapter
+            (
+                activeTransition.from === chapters.currChapter ||
+                    activeTransition.to === chapters.currChapter
+            )
         adapter.setChapters(
             chapters,
             forcePrevTransition,
