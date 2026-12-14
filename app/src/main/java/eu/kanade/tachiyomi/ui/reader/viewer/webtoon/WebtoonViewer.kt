@@ -542,6 +542,12 @@ class WebtoonViewer(
 
         val item = projection.sourceItemAt(position, sourceIndex) ?: return
         if (currentPage === item) return
+        if (item is ReaderPage && item.chapter !== adapter.currentChapter) {
+            // Preserve the exact page crossed into while its chapter is being activated.
+            // A preload refresh can arrive first with the old current chapter; do not
+            // replace this viewport target with that chapter's saved requestedPage.
+            pendingChapterPageSelection = item
+        }
         val allowPreload = checkAllowPreload(item as? ReaderPage)
         currentPage = item
         when (item) {
@@ -947,7 +953,13 @@ class WebtoonViewer(
 
         val pendingPageCandidate = pendingChapterPageSelection
         val pendingPage = pendingPageCandidate?.takeIf { it.chapter === chapters.currChapter }
-        if (pendingPageCandidate != null && pendingPage == null) pendingChapterPageSelection = null
+        if (
+            pendingPageCandidate != null &&
+            pendingPage == null &&
+            adapter.items.none { it === pendingPageCandidate }
+        ) {
+            pendingChapterPageSelection = null
+        }
         val requestedPage = pendingPage ?: spreadViewportAnchor?.takeIf { page ->
             adapter.items.any { it === page }
         } ?: chapters.currChapter.pages?.let { pages ->
