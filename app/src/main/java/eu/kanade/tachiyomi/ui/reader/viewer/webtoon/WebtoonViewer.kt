@@ -281,7 +281,9 @@ class WebtoonViewer(
 
     private fun installSpreadHost(initialSourceIndex: Int?) {
         spreadGeneration++
-        spreadScrollDirection = 0
+        // Keep the active gesture direction across a chapter handoff. The same host is
+        // reprojected while RecyclerView may still dispatch callbacks from its old rows;
+        // resetting here would let one of those callbacks select the previous chapter.
         // A chapter handoff replaces the source sequence and its projection. Do not
         // carry a deferred regroup request from the previous chapter into the new one:
         // its eventual idle callback could otherwise re-anchor the new chapter using
@@ -1008,6 +1010,9 @@ class WebtoonViewer(
      * Tells this viewer to move to the given [page].
      */
     override fun moveToPage(page: ReaderPage) {
+        // Explicit navigation starts a new position target; do not inherit a prior fling's
+        // directional selection guard.
+        spreadScrollDirection = 0
         val position = adapter.items.indexOfFirst { it === page }
         if (position == -1 && page.chapter === activity.viewModel.state.value.currentChapter) {
             // Toolbar navigation can request page zero before the StateFlow collector has
