@@ -35,10 +35,12 @@ internal class WebtoonSpreadAdapter(
     ) : RecyclerView.ViewHolder(container) {
         private var transitionHolder: WebtoonTransitionHolder? = null
         private val boundPages = mutableListOf<ReaderPage>()
+        private var boundSourceItems: List<Any> = emptyList()
 
         fun bind(unit: WebtoonSpreadPlan.Unit<Any>) {
             if (!adapter.isPreservingHolders()) releaseCachedPages()
             clearRow()
+            boundSourceItems = unit.sourceIndices.mapNotNull { adapter.sourceItems().getOrNull(it) }
             container.orientation = LinearLayout.HORIZONTAL
             when (unit) {
                 is WebtoonSpreadPlan.Unit.Single -> addPage(unit.item as ReaderPage, paired = false)
@@ -114,7 +116,11 @@ internal class WebtoonSpreadAdapter(
             transitionHolder = null
             container.removeAllViews()
             boundPages.clear()
+            boundSourceItems = emptyList()
         }
+
+        fun matchesCurrentSourceRow(displayIndex: Int): Boolean =
+            adapter.sourceRowMatches(displayIndex, boundSourceItems)
 
         fun releaseCachedPages() {
             boundPages.forEach(adapter::releasePageHolder)
@@ -221,6 +227,27 @@ internal class WebtoonSpreadAdapter(
 
     fun sourceItemAt(displayIndex: Int, preferredSourceIndex: Int? = null): Any? =
         plan().sourceItemAt(displayIndex, preferredSourceIndex)
+
+    /**
+     * A RecyclerView callback can arrive after its adapter positions have been invalidated.
+     * Resolve the row only if the holder still represents the exact source identities now
+     * assigned to that position; never reinterpret an old holder using a new row index.
+     */
+    private fun sourceRowMatches(displayIndex: Int, boundItems: List<Any>): Boolean {
+        val currentUnit = plan().units.getOrNull(displayIndex) ?: return false
+        val currentItems = currentUnit.sourceIndices.mapNotNull { sourceItems().getOrNull(it) }
+        return boundItems.size == currentItems.size &&
+            boundItems.indices.all { boundItems[it] === currentItems[it] }
+    }
+
+    fun sourceItemAtBoundRow(
+        displayIndex: Int,
+        holder: RowHolder,
+        preferredSourceIndex: Int? = null,
+    ): Any? {
+        if (!holder.matchesCurrentSourceRow(displayIndex)) return null
+        return plan().sourceItemAt(displayIndex, preferredSourceIndex)
+    }
 
     fun sourceSnapshotMatches(): Boolean = plan().matchesSource(sourceItems())
 }
