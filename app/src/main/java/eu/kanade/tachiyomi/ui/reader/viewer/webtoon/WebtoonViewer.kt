@@ -542,7 +542,16 @@ class WebtoonViewer(
             }
         }
 
-        val item = projection.sourceItemAt(position, sourceIndex) ?: return
+        val item = if (displayPosition == null) {
+            // RecyclerView may deliver a delayed scroll callback after the source projection
+            // has changed. A numeric row position alone is not a stable page identity: verify
+            // that the attached holder still represents the exact source pages at that row.
+            val rowView = manager.findViewByPosition(position) ?: return
+            val rowHolder = host.getChildViewHolder(rowView) as? WebtoonSpreadAdapter.RowHolder ?: return
+            projection.sourceItemAtBoundRow(position, rowHolder, sourceIndex) ?: return
+        } else {
+            projection.sourceItemAt(position, sourceIndex) ?: return
+        }
         if (currentPage === item) return
         if (item is ReaderPage && item.chapter !== adapter.currentChapter) {
             // Preserve the exact page crossed into while its chapter is being activated.
