@@ -43,6 +43,7 @@ class WebtoonPageHolder(
     private val frame: ReaderPageImageView,
     viewer: WebtoonViewer,
     private val hostRecycler: WebtoonRecyclerView = viewer.recycler,
+    private val isSpreadHost: Boolean = false,
 ) : WebtoonBaseHolder(frame, viewer) {
 
     /**
@@ -175,26 +176,34 @@ class WebtoonPageHolder(
     }
 
     private fun refreshLayoutParams() {
-        // This holder is inserted into a horizontal LinearLayout for Spread rows.
-        // Update its existing parent LayoutParams instead of replacing them with
-        // FrameLayout.LayoutParams (which discards the row's weight and margins).
+        if (!isSpreadHost) {
+            // Keep the original full-width RecyclerView item layout for normal Long Strip
+            // and Split Scroll pages. Do not preserve row-specific params from a previous
+            // parent: RecyclerView may recycle holders after the host has been recreated.
+            frame.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                if (!viewer.isContinuous) {
+                    bottomMargin = 15.dpToPx
+                }
+                val width = hostRecycler.width.takeIf { it > 0 }
+                    ?: context.resources.displayMetrics.widthPixels
+                val margin = width * (viewer.config.sidePadding / 100f)
+                marginStart = margin.toInt()
+                marginEnd = margin.toInt()
+            }
+            return
+        }
+
+        // Spread rows own LinearLayout.LayoutParams and must preserve their weights.
         val params = frame.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        // A normal Long Strip page must always occupy the full RecyclerView width.
-        // Spread pairs explicitly receive width=0 plus LinearLayout weight from the row
-        // adapter; do not let a recycled half-column width leak into a full-width page.
-        if (!spreadColumn) params.width = MATCH_PARENT
         val slotWidth = if (spreadColumn) hostRecycler.width / 2 else hostRecycler.width
         val margin = slotWidth * (viewer.config.sidePadding / 100f)
-        // Spread columns are positioned physically by the row adapter. Clear any
-        // logical margins left on recycled MarginLayoutParams before applying the
-        // physical outer-edge padding; stale start/end margins otherwise leave a
-        // persistent gutter between the two columns.
         params.setMarginStart(0)
         params.setMarginEnd(0)
         if (spreadColumn) {
             params.leftMargin = if (spreadColumnIsLeft) margin.toInt() else 0
             params.rightMargin = if (spreadColumnIsLeft) 0 else margin.toInt()
         } else {
+            params.width = MATCH_PARENT
             params.leftMargin = margin.toInt()
             params.rightMargin = margin.toInt()
         }
