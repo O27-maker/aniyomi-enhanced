@@ -66,7 +66,7 @@ class WebtoonAdapter(val viewer: WebtoonViewer) : RecyclerView.Adapter<RecyclerV
                 prevHasMissingChapters ||
                     forcePrevTransition ||
                     chapters.prevChapter?.state !is ReaderChapter.State.Loaded
-            )
+                )
         ) {
             newItems.add(ChapterTransition.Prev(chapters.currChapter, chapters.prevChapter))
         }
@@ -86,7 +86,7 @@ class WebtoonAdapter(val viewer: WebtoonViewer) : RecyclerView.Adapter<RecyclerV
                 nextHasMissingChapters ||
                     forceNextTransition ||
                     chapters.nextChapter?.state !is ReaderChapter.State.Loaded
-            )
+                )
         ) {
             newItems.add(ChapterTransition.Next(chapters.currChapter, chapters.nextChapter))
         }
