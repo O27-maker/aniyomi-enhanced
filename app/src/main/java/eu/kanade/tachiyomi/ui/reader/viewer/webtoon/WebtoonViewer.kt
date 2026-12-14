@@ -929,13 +929,13 @@ class WebtoonViewer(
             (
                 activeTransition.from === chapters.currChapter ||
                     activeTransition.to === chapters.currChapter
-            )
+                )
         val suppressNextTransition = !config.alwaysShowChapterTransition &&
             activeTransition is ChapterTransition.Prev &&
             (
                 activeTransition.from === chapters.currChapter ||
                     activeTransition.to === chapters.currChapter
-            )
+                )
         adapter.setChapters(
             chapters,
             forcePrevTransition,
