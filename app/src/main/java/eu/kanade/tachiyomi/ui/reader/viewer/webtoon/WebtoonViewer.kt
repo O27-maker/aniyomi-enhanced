@@ -93,6 +93,9 @@ class WebtoonViewer(
     /** Structural regrouping waits until a fast continuous scroll has settled. */
     private var spreadProjectionRefreshPending = false
 
+    /** Adjacent-chapter preload refreshes are applied only after a Spread fling settles. */
+    private var pendingSpreadChapterRefresh: ViewerChapters? = null
+
     /** Changes only when the user starts a new Spread drag gesture. */
     private var spreadUserScrollGeneration = 0L
     private var spreadScrollDirection = 0
@@ -336,7 +339,11 @@ class WebtoonViewer(
                         spreadScrollDirection = 0
                     }
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                        if (spreadProjectionRefreshPending) {
+                        val pendingChapters = pendingSpreadChapterRefresh
+                        if (pendingChapters != null) {
+                            pendingSpreadChapterRefresh = null
+                            setChapters(pendingChapters)
+                        } else if (spreadProjectionRefreshPending) {
                             spreadProjectionRefreshPending = false
                             applySpreadProjectionRefresh(host, spreadGeneration)
                         }
@@ -871,6 +878,39 @@ class WebtoonViewer(
      * Tells this viewer to set the given [chapters] as active.
      */
     override fun setChapters(chapters: ViewerChapters) {
+        val sameCurrentChapter = adapter.currentChapter === chapters.currChapter
+        val activeSpreadHost = spreadRecycler
+        if (
+            config.dualPagePresentationMode == DualPagePresentationMode.SPREAD &&
+            sameCurrentChapter &&
+            activeSpreadHost != null &&
+            activeSpreadHost.scrollState != RecyclerView.SCROLL_STATE_IDLE
+        ) {
+            // Preloading an adjacent chapter emits ReloadViewerChapters. Rebuilding the
+            // source sequence during a fling invalidates visible adapter positions and can
+            // make a stale row select an earlier chapter. Keep the latest refresh until idle.
+            pendingSpreadChapterRefresh = chapters
+            return
+        }
+        if (!sameCurrentChapter) pendingSpreadChapterRefresh = null
+
+        val spreadViewportAnchor = if (
+            config.dualPagePresentationMode == DualPagePresentationMode.SPREAD && sameCurrentChapter
+        ) {
+            val displayPosition = spreadLayoutManager?.findLastEndVisibleItemPosition() ?: RecyclerView.NO_POSITION
+            val visibleItem = spreadAdapter?.sourceItemAt(displayPosition)
+            when (visibleItem) {
+                is ReaderPage -> visibleItem
+                is ChapterTransition.Next -> visibleItem.to?.pages?.firstOrNull()
+                    ?: visibleItem.from.pages?.lastOrNull()
+                is ChapterTransition.Prev -> visibleItem.to?.pages?.lastOrNull()
+                    ?: visibleItem.from.pages?.firstOrNull()
+                else -> (currentPage as? ReaderPage)
+            }
+        } else {
+            null
+        }
+
         val firstLayout = recycler.isGone
         // Preserve only the transition that is currently being crossed. A Next transition
         // from the active chapter must not force the previous chapter's transition back
@@ -884,10 +924,10 @@ class WebtoonViewer(
         // side reintroduce its transition during a viewer refresh.
         val suppressPrevTransition = !config.alwaysShowChapterTransition &&
             activeTransition is ChapterTransition.Next &&
-                (
-                    activeTransition.from === chapters.currChapter ||
-                        activeTransition.to === chapters.currChapter
-                )
+            (
+                activeTransition.from === chapters.currChapter ||
+                    activeTransition.to === chapters.currChapter
+            )
         val suppressNextTransition = !config.alwaysShowChapterTransition &&
             activeTransition is ChapterTransition.Prev &&
             (
@@ -906,7 +946,9 @@ class WebtoonViewer(
         val pendingPageCandidate = pendingChapterPageSelection
         val pendingPage = pendingPageCandidate?.takeIf { it.chapter === chapters.currChapter }
         if (pendingPageCandidate != null && pendingPage == null) pendingChapterPageSelection = null
-        val requestedPage = pendingPage ?: chapters.currChapter.pages?.let { pages ->
+        val requestedPage = pendingPage ?: spreadViewportAnchor?.takeIf { page ->
+            adapter.items.any { it === page }
+        } ?: chapters.currChapter.pages?.let { pages ->
             pages.getOrNull(chapters.currChapter.requestedPage.coerceAtLeast(0)) ?: pages.lastOrNull()
         }
         val requestedSourceIndex = requestedPage?.let { page -> adapter.items.indexOfFirst { it === page } }?.takeIf {
