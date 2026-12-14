@@ -542,7 +542,10 @@ open class ReaderPageImageView @JvmOverloads constructor(
                     )
                     .size(ViewSizeResolver(this@ReaderPageImageView))
                     .precision(Precision.INEXACT)
-                    .cropBorders(config.cropBorders)
+                    // The decoded bitmap is handed to SSIV, which applies cropBorders itself.
+                    // Cropping in Coil as well would apply the same border crop twice and can
+                    // remove real page content on images with uneven margins.
+                    .cropBorders(false)
                     .customDecoder(true)
                     .crossfade(false)
                     .build()
