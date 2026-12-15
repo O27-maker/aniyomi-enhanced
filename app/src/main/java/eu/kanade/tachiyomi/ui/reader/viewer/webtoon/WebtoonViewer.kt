@@ -100,6 +100,12 @@ class WebtoonViewer(
     private var spreadUserScrollGeneration = 0L
     private var spreadScrollDirection = 0
 
+    /**
+     * Last real page accepted from the Spread viewport. Unlike currentPage, this is not
+     * replaced by a ChapterTransition while the destination chapter is loading.
+     */
+    private var spreadLastAcceptedPage: ReaderPage? = null
+
     /** Invalidates orientation/layout work queued by an older Spread host. */
     private var spreadGeneration = 0L
 
@@ -528,7 +534,10 @@ class WebtoonViewer(
         spreadPreferredSourceIndex = null
 
         if (displayPosition == null && sourceIndex != null && spreadScrollDirection != 0) {
-            val currentSourceIndex = currentPage?.let { page ->
+            // currentPage can be a ChapterTransition during chapter loading. Keep
+            // comparing against the last accepted ReaderPage so the transition does not
+            // erase the forward-scroll watermark and let an old chapter page become active.
+            val currentSourceIndex = spreadLastAcceptedPage?.let { page ->
                 adapter.items.indexOfFirst { it === page }
             } ?: -1
             if (
@@ -553,6 +562,7 @@ class WebtoonViewer(
             projection.sourceItemAt(position, sourceIndex) ?: return
         }
         if (currentPage === item) return
+        if (item is ReaderPage) spreadLastAcceptedPage = item
         if (item is ReaderPage && item.chapter !== adapter.currentChapter) {
             // Preserve the exact page crossed into while its chapter is being activated.
             // A preload refresh can arrive first with the old current chapter; do not
@@ -584,6 +594,7 @@ class WebtoonViewer(
         spreadRecycler = null
         spreadLayoutManager = null
         spreadScrollDirection = 0
+        spreadLastAcceptedPage = null
     }
 
     private fun disposeSplitScrollHost() {
