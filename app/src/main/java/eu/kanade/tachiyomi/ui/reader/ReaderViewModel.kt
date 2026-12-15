@@ -494,10 +494,14 @@ class ReaderViewModel @JvmOverloads constructor(
         if (adjacentTarget != null && selectedChapter !== adjacentTarget) return
         if (adjacentTarget === selectedChapter) pendingAdjacentChapter = null
 
-        // If scrolling moved away from a chapter whose load is still in flight, invalidate
-        // that request so it cannot later overwrite the newly selected chapter.
+        // A delayed viewport callback from the chapter that was active before a
+        // scroll-driven handoff must not cancel the destination chapter's load. During
+        // that handoff, callbacks from the old active chapter are stale; the destination
+        // page callback will complete activation when its chapter becomes current.
         val pendingTarget = pendingChapterActivation
         if (pendingTarget != null && pendingTarget !== selectedChapter && adjacentTarget == null) {
+            if (selectedChapter === getCurrentChapter()) return
+            // A page from a third chapter is a newer selection, so invalidate the older load.
             pendingChapterActivation = null
             chapterSelectionGeneration.incrementAndGet()
         }
