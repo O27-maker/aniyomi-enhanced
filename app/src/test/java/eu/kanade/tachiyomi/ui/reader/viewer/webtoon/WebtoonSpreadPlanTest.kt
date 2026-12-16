@@ -217,11 +217,69 @@ class WebtoonSpreadPlanTest {
     }
 
     @Test
-    fun `scroll selection cannot regress against the active direction`() {
-        assertTrue(WebtoonSpreadScrollGuard.shouldAcceptSelection(8, 10, 1))
-        assertFalse(WebtoonSpreadScrollGuard.shouldAcceptSelection(10, 8, 1))
-        assertTrue(WebtoonSpreadScrollGuard.shouldAcceptSelection(10, 8, -1))
-        assertFalse(WebtoonSpreadScrollGuard.shouldAcceptSelection(8, 10, -1))
-        assertTrue(WebtoonSpreadScrollGuard.shouldAcceptSelection(10, 8, 0))
+    fun `scroll selection cannot regress against stable page identity after refresh`() {
+        val acceptedPage = WebtoonSpreadPageIdentity("manga:chapter-a", 12)
+        val refreshedPage = WebtoonSpreadPageIdentity("manga:chapter-a", 10)
+
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 4,
+                scrollDirection = 1,
+                currentIdentity = acceptedPage,
+                candidateIdentity = acceptedPage.copy(pageIndex = 14),
+                candidateIsActiveChapter = false,
+            ),
+        )
+        assertFalse(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 4,
+                scrollDirection = 1,
+                currentIdentity = acceptedPage,
+                candidateIdentity = refreshedPage,
+                candidateIsActiveChapter = false,
+            ),
+        )
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = 3,
+                candidateSourceIndex = 5,
+                scrollDirection = 1,
+                currentIdentity = acceptedPage,
+                candidateIdentity = WebtoonSpreadPageIdentity("manga:chapter-b", 0),
+                candidateIsActiveChapter = false,
+            ),
+        )
+        assertFalse(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 0,
+                scrollDirection = 1,
+                currentIdentity = acceptedPage,
+                candidateIdentity = WebtoonSpreadPageIdentity("manga:chapter-old", 8),
+                candidateIsActiveChapter = false,
+            ),
+        )
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 0,
+                scrollDirection = 1,
+                currentIdentity = acceptedPage,
+                candidateIdentity = WebtoonSpreadPageIdentity("manga:chapter-next", 0),
+                candidateIsActiveChapter = true,
+            ),
+        )
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 0,
+                scrollDirection = 0,
+                currentIdentity = acceptedPage,
+                candidateIdentity = refreshedPage,
+                candidateIsActiveChapter = false,
+            ),
+        )
     }
 }
