@@ -385,7 +385,7 @@ class WebtoonViewer(
                         "SCROLL_STATE",
                         "state=$newState first=${manager.findFirstVisibleItemPosition()} " +
                             "last=${manager.findLastEndVisibleItemPosition()} " +
-                                "pendingProjection=$spreadProjectionRefreshPending " +
+                            "pendingProjection=$spreadProjectionRefreshPending " +
                             "pendingChapterRefresh=${pendingSpreadChapterRefresh != null}",
                     )
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
@@ -597,8 +597,12 @@ class WebtoonViewer(
             "SELECTION_CANDIDATE",
             "display=$position explicit=${displayPosition != null} source=$sourceIndex " +
                 "type=${candidateItem?.javaClass?.simpleName} page=${tracePage(candidatePage)} " +
-                "currentType=${currentPage?.javaClass?.simpleName} currentPage=${tracePage(currentPage as? ReaderPage)} " +
-                "watermark=${spreadLastAcceptedPageIdentity?.let { "${it.chapter.mangaId}:${it.chapter.chapterUrl.hashCode().toUInt().toString(16)}:${it.pageIndex}" }} " +
+                "currentType=${currentPage?.javaClass?.simpleName} currentPage=${tracePage(
+                    currentPage as? ReaderPage,
+                )} " +
+                "watermark=${spreadLastAcceptedPageIdentity?.let {
+                    "${it.chapter.mangaId}:${it.chapter.chapterUrl.hashCode().toUInt().toString(16)}:${it.pageIndex}"
+                }} " +
                 "active=${traceChapter(adapter.currentChapter)}",
         )
         if (
@@ -625,7 +629,9 @@ class WebtoonViewer(
             ) {
                 traceSpread(
                     "GUARD_REJECT_PAGE",
-                    "source=$sourceIndex candidate=${tracePage(candidatePage)} watermark=$watermarkIdentity resolvedWatermarkSource=$currentSourceIndex",
+                    "source=$sourceIndex candidate=${tracePage(
+                        candidatePage,
+                    )} watermark=$watermarkIdentity resolvedWatermarkSource=$currentSourceIndex",
                 )
                 return
             }
@@ -639,7 +645,8 @@ class WebtoonViewer(
                 traceSpread("GUARD_REJECT_NO_ROW", "display=$position source=$sourceIndex")
                 return
             }
-            val rowHolder = host.getChildViewHolder(rowView) as? WebtoonSpreadAdapter.RowHolder ?: run {
+            val rowHolder =
+                host.getChildViewHolder(rowView) as? WebtoonSpreadAdapter.RowHolder ?: run {
                 traceSpread("GUARD_REJECT_NO_HOLDER", "display=$position source=$sourceIndex")
                 return
             }
@@ -1004,7 +1011,10 @@ class WebtoonViewer(
      * activity of the change and requests the preload of the next chapter if this is the last page.
      */
     private fun onPageSelected(page: ReaderPage, allowPreload: Boolean) {
-        traceSpread("VIEWER_PAGE_SELECTED", "page=${tracePage(page)} active=${traceChapter(adapter.currentChapter)} allowPreload=$allowPreload")
+        traceSpread(
+            "VIEWER_PAGE_SELECTED",
+            "page=${tracePage(page)} active=${traceChapter(adapter.currentChapter)} allowPreload=$allowPreload",
+        )
         val pages = page.chapter.pages ?: return
         logcat { "onPageSelected: ${page.number}/${pages.size}" }
         activity.onPageSelected(page)
@@ -1014,7 +1024,8 @@ class WebtoonViewer(
         if (inPreloadRange && allowPreload && page.chapter == adapter.currentChapter) {
             logcat { "Request preload next chapter because we're at page ${page.number} of ${pages.size}" }
             val nextItem = adapter.items.getOrNull(adapter.items.size - 1)
-            val transitionChapter = (nextItem as? ChapterTransition.Next)?.to ?: (nextItem as?ReaderPage)?.chapter
+            val transitionChapter =
+                (nextItem as? ChapterTransition.Next)?.to ?: (nextItem as? ReaderPage)?.chapter
             if (transitionChapter != null) {
                 logcat { "Requesting to preload chapter ${transitionChapter.chapter.chapter_number}" }
                 activity.requestPreloadChapter(transitionChapter)
