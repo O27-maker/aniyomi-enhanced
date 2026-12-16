@@ -204,17 +204,45 @@ internal data class WebtoonSpreadPlan<T>(
     }
 }
 
+/** Stable identity for a page, independent of ReaderPage instances and adapter positions. */
+internal data class WebtoonSpreadPageIdentity(
+    val chapterKey: String,
+    val pageIndex: Int,
+)
+
 /** Rejects stale viewport selections that move opposite to an active continuous scroll. */
 internal object WebtoonSpreadScrollGuard {
     fun shouldAcceptSelection(
         currentSourceIndex: Int,
         candidateSourceIndex: Int,
         scrollDirection: Int,
+        currentIdentity: WebtoonSpreadPageIdentity?,
+        candidateIdentity: WebtoonSpreadPageIdentity?,
+        candidateIsActiveChapter: Boolean,
     ): Boolean {
-        if (currentSourceIndex < 0 || scrollDirection == 0) return true
-        return when {
-            scrollDirection > 0 -> candidateSourceIndex >= currentSourceIndex
-            else -> candidateSourceIndex <= currentSourceIndex
+        if (scrollDirection == 0) return true
+
+        if (currentIdentity != null && candidateIdentity != null &&
+            currentIdentity.chapterKey == candidateIdentity.chapterKey
+        ) {
+            return if (scrollDirection > 0) {
+                candidateIdentity.pageIndex >= currentIdentity.pageIndex
+            } else {
+                candidateIdentity.pageIndex <= currentIdentity.pageIndex
+            }
         }
+
+        if (currentSourceIndex >= 0) {
+            return if (scrollDirection > 0) {
+                candidateSourceIndex >= currentSourceIndex
+            } else {
+                candidateSourceIndex <= currentSourceIndex
+            }
+        }
+
+        // If the old chapter is no longer represented in the adapter, only a page
+        // belonging to the now-active chapter may establish a new chapter watermark.
+        // Unknown pages from any other chapter are stale and must not erase direction.
+        return candidateIsActiveChapter
     }
 }
