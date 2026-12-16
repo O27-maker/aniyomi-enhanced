@@ -569,7 +569,8 @@ class WebtoonViewer(
             // positional anchoring produces a sudden jump or magnetic snap.
             traceSpread(
                 "PROJECTION_ANCHOR",
-                "sourceAnchor=$sourceAnchor newDisplay=$newDisplay offset=$offset idle=${host.scrollState == RecyclerView.SCROLL_STATE_IDLE} " +
+                "sourceAnchor=$sourceAnchor newDisplay=$newDisplay offset=$offset " +
+                    "idle=${host.scrollState == RecyclerView.SCROLL_STATE_IDLE} " +
                     "generationUnchanged=${spreadUserScrollGeneration == userScrollGenerationAtRefresh} applied=${userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null}",
             )
             if (userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null) {
