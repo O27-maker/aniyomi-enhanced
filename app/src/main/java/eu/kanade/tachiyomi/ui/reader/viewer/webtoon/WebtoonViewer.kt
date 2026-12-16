@@ -572,6 +572,19 @@ class WebtoonViewer(
         } else {
             projection.sourceItemAt(position, sourceIndex) ?: return
         }
+        if (
+            displayPosition == null &&
+            item is ChapterTransition &&
+            spreadScrollDirection != 0 &&
+            !WebtoonSpreadScrollGuard.shouldAcceptTransition(
+                scrollDirection = spreadScrollDirection,
+                isForwardTransition = item is ChapterTransition.Next,
+            )
+        ) {
+            // A stale transition row from the opposite chapter boundary can be selected
+            // during adapter refresh. It must never reverse an active continuous scroll.
+            return
+        }
         if (currentPage === item) return
         if (item is ReaderPage) spreadLastAcceptedPageIdentity = item.spreadIdentity()
         if (item is ReaderPage && item.chapter !== adapter.currentChapter) {
