@@ -384,7 +384,9 @@ class ReaderViewModel @JvmOverloads constructor(
         val generation = chapterSelectionGeneration.incrementAndGet()
         WebtoonSpreadTrace.log(
             "CHAPTER_ACTIVATION_REQUEST",
-            "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)} generation=$generation currentId=${getCurrentChapter()?.chapter?.id}",
+            "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} " +
+                "chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)} " +
+                "generation=$generation currentId=${getCurrentChapter()?.chapter?.id}",
         )
         viewModelScope.launchIO {
             logcat { "Loading ${chapter.chapter.url}" }
