@@ -571,7 +571,8 @@ class WebtoonViewer(
                 "PROJECTION_ANCHOR",
                 "sourceAnchor=$sourceAnchor newDisplay=$newDisplay offset=$offset " +
                     "idle=${host.scrollState == RecyclerView.SCROLL_STATE_IDLE} " +
-                    "generationUnchanged=${spreadUserScrollGeneration == userScrollGenerationAtRefresh} applied=${userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null}",
+                    "generationUnchanged=${spreadUserScrollGeneration == userScrollGenerationAtRefresh} " +
+                        "applied=${userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null}",
             )
             if (userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null) {
                 manager.scrollToPositionWithOffset(newDisplay, offset)
@@ -1040,7 +1041,8 @@ class WebtoonViewer(
     private fun onTransitionSelected(transition: ChapterTransition) {
         traceSpread(
             "TRANSITION_SELECTED",
-            "type=${transition.javaClass.simpleName} from=${traceChapter(transition.from)} to=${traceChapter(transition.to)}",
+            "type=${transition.javaClass.simpleName} " +
+                "from=${traceChapter(transition.from)} to=${traceChapter(transition.to)}",
         )
         logcat { "onTransitionSelected: $transition" }
         val toChapter = transition.to
@@ -1060,7 +1062,8 @@ class WebtoonViewer(
             "SET_CHAPTERS",
             "sameCurrent=$sameCurrentChapter incoming=${traceChapter(chapters.currChapter)} " +
                 "active=${traceChapter(adapter.currentChapter)} state=${activeSpreadHost?.scrollState} " +
-                "currentType=${currentPage?.javaClass?.simpleName} currentPage=${tracePage(currentPage as? ReaderPage)}",
+                "currentType=${currentPage?.javaClass?.simpleName} " +
+                    "currentPage=${tracePage(currentPage as? ReaderPage)}",
         )
         if (
             config.dualPagePresentationMode == DualPagePresentationMode.SPREAD &&
