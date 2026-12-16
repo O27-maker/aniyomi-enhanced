@@ -601,7 +601,8 @@ class WebtoonViewer(
     private fun ReaderPage.spreadIdentity(): WebtoonSpreadPageIdentity =
         WebtoonSpreadPageIdentity(chapter.spreadChapterIdentity(), index)
 
-    private fun eu.kanade.tachiyomi.ui.reader.model.ReaderChapter.spreadChapterIdentity(): WebtoonSpreadChapterIdentity =
+    private fun eu.kanade.tachiyomi.ui.reader.model.ReaderChapter.spreadChapterIdentity():
+        WebtoonSpreadChapterIdentity =
         WebtoonSpreadChapterIdentity(chapter.manga_id.toString(), chapter.url)
 
     private fun disposeSpreadHost() {
