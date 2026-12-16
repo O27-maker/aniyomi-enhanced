@@ -536,7 +536,10 @@ class WebtoonViewer(
 
         val candidatePage = sourceIndex?.let { adapter.items.getOrNull(it) } as? ReaderPage
         val candidateIdentity = candidatePage?.spreadIdentity()
-        if (displayPosition == null && sourceIndex != null && candidatePage != null &&
+        if (
+            displayPosition == null &&
+            sourceIndex != null &&
+            candidatePage != null &&
             spreadScrollDirection != 0
         ) {
             // Resolve the previous watermark against the refreshed adapter by stable
