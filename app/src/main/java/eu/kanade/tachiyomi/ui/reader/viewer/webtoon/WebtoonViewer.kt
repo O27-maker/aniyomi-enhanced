@@ -384,7 +384,8 @@ class WebtoonViewer(
                     traceSpread(
                         "SCROLL_STATE",
                         "state=$newState first=${manager.findFirstVisibleItemPosition()} " +
-                            "last=${manager.findLastEndVisibleItemPosition()} pendingProjection=$spreadProjectionRefreshPending " +
+                            "last=${manager.findLastEndVisibleItemPosition()} " +
+                                "pendingProjection=$spreadProjectionRefreshPending " +
                             "pendingChapterRefresh=${pendingSpreadChapterRefresh != null}",
                     )
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
