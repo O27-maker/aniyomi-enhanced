@@ -228,7 +228,9 @@ internal object WebtoonSpreadScrollGuard {
     ): Boolean {
         if (scrollDirection == 0) return true
 
-        if (currentIdentity != null && candidateIdentity != null &&
+        if (
+            currentIdentity != null &&
+            candidateIdentity != null &&
             currentIdentity.chapter == candidateIdentity.chapter
         ) {
             return if (scrollDirection > 0) {
