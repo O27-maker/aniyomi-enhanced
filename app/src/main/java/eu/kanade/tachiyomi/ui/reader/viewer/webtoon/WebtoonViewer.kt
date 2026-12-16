@@ -572,7 +572,7 @@ class WebtoonViewer(
                 "sourceAnchor=$sourceAnchor newDisplay=$newDisplay offset=$offset " +
                     "idle=${host.scrollState == RecyclerView.SCROLL_STATE_IDLE} " +
                     "generationUnchanged=${spreadUserScrollGeneration == userScrollGenerationAtRefresh} " +
-                        "applied=${userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null}",
+                    "applied=${userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null}",
             )
             if (userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null) {
                 manager.scrollToPositionWithOffset(newDisplay, offset)
@@ -648,9 +648,9 @@ class WebtoonViewer(
             }
             val rowHolder =
                 host.getChildViewHolder(rowView) as? WebtoonSpreadAdapter.RowHolder ?: run {
-                traceSpread("GUARD_REJECT_NO_HOLDER", "display=$position source=$sourceIndex")
-                return
-            }
+                    traceSpread("GUARD_REJECT_NO_HOLDER", "display=$position source=$sourceIndex")
+                    return
+                }
             projection.sourceItemAtBoundRow(position, rowHolder, sourceIndex) ?: run {
                 traceSpread("GUARD_REJECT_STALE_ROW", "display=$position source=$sourceIndex")
                 return
@@ -1063,7 +1063,7 @@ class WebtoonViewer(
             "sameCurrent=$sameCurrentChapter incoming=${traceChapter(chapters.currChapter)} " +
                 "active=${traceChapter(adapter.currentChapter)} state=${activeSpreadHost?.scrollState} " +
                 "currentType=${currentPage?.javaClass?.simpleName} " +
-                    "currentPage=${tracePage(currentPage as? ReaderPage)}",
+                "currentPage=${tracePage(currentPage as? ReaderPage)}",
         )
         if (
             config.dualPagePresentationMode == DualPagePresentationMode.SPREAD &&
