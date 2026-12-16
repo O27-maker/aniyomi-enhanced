@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.webtoon
 
+import android.os.SystemClock
+import android.util.Log
+
 /**
  * Source-preserving Spread projection for continuous readers.
  *
@@ -256,5 +259,15 @@ internal object WebtoonSpreadScrollGuard {
         // belonging to the now-active chapter may establish a new chapter watermark.
         // Unknown pages from any other chapter are stale and must not erase direction.
         return candidateIsActiveChapter
+    }
+}
+
+
+/** Temporary structured tracing for diagnosing continuous Spread navigation regressions. */
+internal object WebtoonSpreadTrace {
+    private const val TAG = "AniyomiSpreadTrace"
+
+    fun log(event: String, details: String) {
+        Log.d(TAG, "t=${SystemClock.elapsedRealtime()} event=$event $details")
     }
 }
