@@ -525,7 +525,12 @@ class ReaderViewModel @JvmOverloads constructor(
         val selectedChapter = page.chapter
         WebtoonSpreadTrace.log(
             "VIEWMODEL_PAGE_SELECTED",
-            "chapterId=${selectedChapter.chapter.id} mangaId=${selectedChapter.chapter.manga_id} chapterHash=${selectedChapter.chapter.url.hashCode().toUInt().toString(16)} pageIndex=${page.index} currentId=${getCurrentChapter()?.chapter?.id} pendingActivation=${pendingChapterActivation?.chapter?.id} pendingAdjacent=${pendingAdjacentChapter?.chapter?.id} generation=${chapterSelectionGeneration.get()}",
+            "chapterId=${selectedChapter.chapter.id} mangaId=${selectedChapter.chapter.manga_id} " +
+                "chapterHash=${selectedChapter.chapter.url.hashCode().toUInt().toString(16)} " +
+                "pageIndex=${page.index} currentId=${getCurrentChapter()?.chapter?.id} " +
+                "pendingActivation=${pendingChapterActivation?.chapter?.id} " +
+                "pendingAdjacent=${pendingAdjacentChapter?.chapter?.id} " +
+                "generation=${chapterSelectionGeneration.get()}",
         )
 
         // While a toolbar chapter change is being applied, ignore callbacks from the
