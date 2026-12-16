@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.WebtoonLayoutManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
+import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.DualPagePresentationMode
@@ -601,8 +602,7 @@ class WebtoonViewer(
     private fun ReaderPage.spreadIdentity(): WebtoonSpreadPageIdentity =
         WebtoonSpreadPageIdentity(chapter.spreadChapterIdentity(), index)
 
-    private fun eu.kanade.tachiyomi.ui.reader.model.ReaderChapter.spreadChapterIdentity():
-        WebtoonSpreadChapterIdentity =
+    private fun ReaderChapter.spreadChapterIdentity(): WebtoonSpreadChapterIdentity =
         WebtoonSpreadChapterIdentity(chapter.manga_id.toString(), chapter.url)
 
     private fun disposeSpreadHost() {
