@@ -330,6 +330,54 @@ class WebtoonSpreadPlanTest {
     }
 
     @Test
+    fun `forward scroll rejects a previous chapter transition`() {
+        assertFalse(
+            WebtoonSpreadScrollGuard.shouldAcceptTransition(
+                scrollDirection = 1,
+                isForwardTransition = false,
+            ),
+        )
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptTransition(
+                scrollDirection = 1,
+                isForwardTransition = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `backward scroll rejects a next chapter transition`() {
+        assertFalse(
+            WebtoonSpreadScrollGuard.shouldAcceptTransition(
+                scrollDirection = -1,
+                isForwardTransition = true,
+            ),
+        )
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptTransition(
+                scrollDirection = -1,
+                isForwardTransition = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `stationary selection allows either chapter transition`() {
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptTransition(
+                scrollDirection = 0,
+                isForwardTransition = true,
+            ),
+        )
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptTransition(
+                scrollDirection = 0,
+                isForwardTransition = false,
+            ),
+        )
+    }
+
+    @Test
     fun `chapter identity is unique within a manga and scoped by manga id`() {
         val sameChapterAfterReload = WebtoonSpreadChapterIdentity("42", "chapter-a")
         val differentChapter = WebtoonSpreadChapterIdentity("42", "chapter-b")
