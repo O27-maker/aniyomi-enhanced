@@ -262,7 +262,6 @@ internal object WebtoonSpreadScrollGuard {
     }
 }
 
-
 /** Temporary structured tracing for diagnosing continuous Spread navigation regressions. */
 internal object WebtoonSpreadTrace {
     private const val TAG = "AniyomiSpreadTrace"
