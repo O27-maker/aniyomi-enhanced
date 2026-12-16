@@ -204,9 +204,15 @@ internal data class WebtoonSpreadPlan<T>(
     }
 }
 
+/** Stable chapter identity; chapter URLs are scoped to their manga. */
+internal data class WebtoonSpreadChapterIdentity(
+    val mangaId: String,
+    val chapterUrl: String,
+)
+
 /** Stable identity for a page, independent of ReaderPage instances and adapter positions. */
 internal data class WebtoonSpreadPageIdentity(
-    val chapterKey: String,
+    val chapter: WebtoonSpreadChapterIdentity,
     val pageIndex: Int,
 )
 
@@ -223,7 +229,7 @@ internal object WebtoonSpreadScrollGuard {
         if (scrollDirection == 0) return true
 
         if (currentIdentity != null && candidateIdentity != null &&
-            currentIdentity.chapterKey == candidateIdentity.chapterKey
+            currentIdentity.chapter == candidateIdentity.chapter
         ) {
             return if (scrollDirection > 0) {
                 candidateIdentity.pageIndex >= currentIdentity.pageIndex
