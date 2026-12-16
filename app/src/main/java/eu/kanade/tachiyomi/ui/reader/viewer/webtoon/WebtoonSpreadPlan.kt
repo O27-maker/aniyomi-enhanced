@@ -218,6 +218,10 @@ internal data class WebtoonSpreadPageIdentity(
 
 /** Rejects stale viewport selections that move opposite to an active continuous scroll. */
 internal object WebtoonSpreadScrollGuard {
+    /** Chapter boundary rows must agree with the active gesture direction. */
+    fun shouldAcceptTransition(scrollDirection: Int, isForwardTransition: Boolean): Boolean =
+        scrollDirection == 0 || (scrollDirection > 0) == isForwardTransition
+
     fun shouldAcceptSelection(
         currentSourceIndex: Int,
         candidateSourceIndex: Int,
