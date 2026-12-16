@@ -484,7 +484,8 @@ class ReaderViewModel @JvmOverloads constructor(
         try {
             WebtoonSpreadTrace.log(
                 "CHAPTER_PRELOAD_START",
-                "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)}",
+                "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} " +
+                    "chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)}",
             )
             logcat { "Preloading ${chapter.chapter.url}" }
             chapterLoadMutex.withLock {
