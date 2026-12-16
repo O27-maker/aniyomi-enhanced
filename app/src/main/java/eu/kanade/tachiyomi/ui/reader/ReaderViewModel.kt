@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.ui.reader
 
-import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonSpreadTrace
-
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.IntRange
@@ -38,6 +36,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageViewportState
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
+import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonSpreadTrace
 import eu.kanade.tachiyomi.util.chapter.filterDownloadedChapters
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
 import eu.kanade.tachiyomi.util.editCover
@@ -537,7 +536,10 @@ class ReaderViewModel @JvmOverloads constructor(
         // old viewport. Only a page from the requested chapter can complete the handoff.
         val adjacentTarget = pendingAdjacentChapter
         if (adjacentTarget != null && selectedChapter !== adjacentTarget) {
-            WebtoonSpreadTrace.log("VIEWMODEL_PAGE_IGNORED", "reason=adjacent-handoff pageChapterId=${selectedChapter.chapter.id} targetId=${adjacentTarget.chapter.id}")
+            WebtoonSpreadTrace.log(
+                "VIEWMODEL_PAGE_IGNORED",
+                "reason=adjacent-handoff pageChapterId=${selectedChapter.chapter.id} targetId=${adjacentTarget.chapter.id}",
+            )
             return
         }
         if (adjacentTarget === selectedChapter) pendingAdjacentChapter = null
@@ -549,7 +551,10 @@ class ReaderViewModel @JvmOverloads constructor(
         val pendingTarget = pendingChapterActivation
         if (pendingTarget != null && pendingTarget !== selectedChapter && adjacentTarget == null) {
             if (selectedChapter === getCurrentChapter()) {
-                WebtoonSpreadTrace.log("VIEWMODEL_PAGE_IGNORED", "reason=old-active-callback chapterId=${selectedChapter.chapter.id} pendingTargetId=${pendingTarget.chapter.id}")
+                WebtoonSpreadTrace.log(
+                    "VIEWMODEL_PAGE_IGNORED",
+                    "reason=old-active-callback chapterId=${selectedChapter.chapter.id} pendingTargetId=${pendingTarget.chapter.id}",
+                )
                 return
             }
             // A page from a third chapter is a newer selection, so invalidate the older load.
