@@ -333,7 +333,9 @@ class ReaderViewModel @JvmOverloads constructor(
     ): ViewerChapters? = chapterLoadMutex.withLock {
         WebtoonSpreadTrace.log(
             "CHAPTER_LOAD_START",
-            "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)} generation=$selectionGeneration activeId=${getCurrentChapter()?.chapter?.id}",
+            "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} " +
+                "chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)} " +
+                "generation=$selectionGeneration activeId=${getCurrentChapter()?.chapter?.id}",
         )
         loader.loadChapter(chapter)
 
