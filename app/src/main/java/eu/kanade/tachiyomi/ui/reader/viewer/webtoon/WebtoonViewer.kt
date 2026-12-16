@@ -543,7 +543,7 @@ class WebtoonViewer(
             // both change when chapters are reloaded.
             val watermarkIdentity = spreadLastAcceptedPageIdentity
             val currentSourceIndex = watermarkIdentity?.let(::sourceIndexForSpreadIdentity) ?: -1
-            val activeChapterIdentity = adapter.currentChapter?.spreadChapterKey()
+            val activeChapterIdentity = adapter.currentChapter?.spreadChapterIdentity()
             if (
                 !WebtoonSpreadScrollGuard.shouldAcceptSelection(
                     currentSourceIndex = currentSourceIndex,
@@ -551,7 +551,7 @@ class WebtoonViewer(
                     scrollDirection = spreadScrollDirection,
                     currentIdentity = watermarkIdentity,
                     candidateIdentity = candidateIdentity,
-                    candidateIsActiveChapter = candidateIdentity?.chapterKey == activeChapterIdentity,
+                    candidateIsActiveChapter = candidateIdentity?.chapter == activeChapterIdentity,
                 )
             ) {
                 return
@@ -594,15 +594,15 @@ class WebtoonViewer(
         // different page list. Its chapter position still gives us a valid ordering
         // anchor relative to pages from adjacent chapters.
         return adapter.items.indexOfFirst { item ->
-            item is ReaderPage && item.spreadIdentity().chapterKey == identity.chapterKey
+            item is ReaderPage && item.spreadIdentity().chapter == identity.chapter
         }
     }
 
     private fun ReaderPage.spreadIdentity(): WebtoonSpreadPageIdentity =
-        WebtoonSpreadPageIdentity(chapter.spreadChapterKey(), index)
+        WebtoonSpreadPageIdentity(chapter.spreadChapterIdentity(), index)
 
-    private fun eu.kanade.tachiyomi.ui.reader.model.ReaderChapter.spreadChapterKey(): String =
-        "${chapter.manga_id}:${chapter.url}"
+    private fun eu.kanade.tachiyomi.ui.reader.model.ReaderChapter.spreadChapterIdentity(): WebtoonSpreadChapterIdentity =
+        WebtoonSpreadChapterIdentity(chapter.manga_id.toString(), chapter.url)
 
     private fun disposeSpreadHost() {
         spreadGeneration++
