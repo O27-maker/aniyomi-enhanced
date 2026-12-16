@@ -396,6 +396,10 @@ class ReaderViewModel @JvmOverloads constructor(
                 if (e is CancellationException) {
                     throw e
                 }
+                WebtoonSpreadTrace.log(
+                    "CHAPTER_LOAD_FAILED",
+                    "chapterId=${chapter.chapter.id} generation=$generation error=${e.javaClass.simpleName}",
+                )
                 logcat(LogPriority.ERROR, e)
             } finally {
                 withUIContext {
@@ -431,6 +435,10 @@ class ReaderViewModel @JvmOverloads constructor(
             if (e is CancellationException) {
                 throw e
             }
+            WebtoonSpreadTrace.log(
+                "ADJACENT_CHAPTER_LOAD_FAILED",
+                "chapterId=${chapter.chapter.id} generation=$generation error=${e.javaClass.simpleName}",
+            )
             logcat(LogPriority.ERROR, e)
             false
         } finally {
@@ -470,6 +478,10 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val loader = loader ?: return
         try {
+            WebtoonSpreadTrace.log(
+                "CHAPTER_PRELOAD_START",
+                "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)}",
+            )
             logcat { "Preloading ${chapter.chapter.url}" }
             chapterLoadMutex.withLock {
                 loader.loadChapter(chapter)
@@ -478,8 +490,13 @@ class ReaderViewModel @JvmOverloads constructor(
             if (e is CancellationException) {
                 throw e
             }
+            WebtoonSpreadTrace.log(
+                "CHAPTER_PRELOAD_FAILED",
+                "chapterId=${chapter.chapter.id} error=${e.javaClass.simpleName}",
+            )
             return
         }
+        WebtoonSpreadTrace.log("CHAPTER_PRELOAD_FINISHED", "chapterId=${chapter.chapter.id} event=ReloadViewerChapters")
         eventChannel.trySend(Event.ReloadViewerChapters)
     }
 
