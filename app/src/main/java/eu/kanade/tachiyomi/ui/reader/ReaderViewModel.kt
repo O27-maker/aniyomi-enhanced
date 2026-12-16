@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonSpreadTrace
+
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.IntRange
@@ -329,6 +331,10 @@ class ReaderViewModel @JvmOverloads constructor(
         chapter: ReaderChapter,
         selectionGeneration: Long? = null,
     ): ViewerChapters? = chapterLoadMutex.withLock {
+        WebtoonSpreadTrace.log(
+            "CHAPTER_LOAD_START",
+            "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)} generation=$selectionGeneration activeId=${getCurrentChapter()?.chapter?.id}",
+        )
         loader.loadChapter(chapter)
 
         val chapterPos = chapterList.indexOf(chapter)
@@ -357,6 +363,10 @@ class ReaderViewModel @JvmOverloads constructor(
                 committed = true
             }
         }
+        WebtoonSpreadTrace.log(
+            "CHAPTER_LOAD_FINISH",
+            "chapterId=${chapter.chapter.id} generation=$selectionGeneration committed=$committed currentId=${getCurrentChapter()?.chapter?.id}",
+        )
         newChapters.takeIf { committed }
     }
 
@@ -370,6 +380,10 @@ class ReaderViewModel @JvmOverloads constructor(
 
         pendingChapterActivation = chapter
         val generation = chapterSelectionGeneration.incrementAndGet()
+        WebtoonSpreadTrace.log(
+            "CHAPTER_ACTIVATION_REQUEST",
+            "chapterId=${chapter.chapter.id} mangaId=${chapter.chapter.manga_id} chapterHash=${chapter.chapter.url.hashCode().toUInt().toString(16)} generation=$generation currentId=${getCurrentChapter()?.chapter?.id}",
+        )
         viewModelScope.launchIO {
             logcat { "Loading ${chapter.chapter.url}" }
 
@@ -487,11 +501,18 @@ class ReaderViewModel @JvmOverloads constructor(
         }
 
         val selectedChapter = page.chapter
+        WebtoonSpreadTrace.log(
+            "VIEWMODEL_PAGE_SELECTED",
+            "chapterId=${selectedChapter.chapter.id} mangaId=${selectedChapter.chapter.manga_id} chapterHash=${selectedChapter.chapter.url.hashCode().toUInt().toString(16)} pageIndex=${page.index} currentId=${getCurrentChapter()?.chapter?.id} pendingActivation=${pendingChapterActivation?.chapter?.id} pendingAdjacent=${pendingAdjacentChapter?.chapter?.id} generation=${chapterSelectionGeneration.get()}",
+        )
 
         // While a toolbar chapter change is being applied, ignore callbacks from the
         // old viewport. Only a page from the requested chapter can complete the handoff.
         val adjacentTarget = pendingAdjacentChapter
-        if (adjacentTarget != null && selectedChapter !== adjacentTarget) return
+        if (adjacentTarget != null && selectedChapter !== adjacentTarget) {
+            WebtoonSpreadTrace.log("VIEWMODEL_PAGE_IGNORED", "reason=adjacent-handoff pageChapterId=${selectedChapter.chapter.id} targetId=${adjacentTarget.chapter.id}")
+            return
+        }
         if (adjacentTarget === selectedChapter) pendingAdjacentChapter = null
 
         // A delayed viewport callback from the chapter that was active before a
@@ -500,7 +521,10 @@ class ReaderViewModel @JvmOverloads constructor(
         // page callback will complete activation when its chapter becomes current.
         val pendingTarget = pendingChapterActivation
         if (pendingTarget != null && pendingTarget !== selectedChapter && adjacentTarget == null) {
-            if (selectedChapter === getCurrentChapter()) return
+            if (selectedChapter === getCurrentChapter()) {
+                WebtoonSpreadTrace.log("VIEWMODEL_PAGE_IGNORED", "reason=old-active-callback chapterId=${selectedChapter.chapter.id} pendingTargetId=${pendingTarget.chapter.id}")
+                return
+            }
             // A page from a third chapter is a newer selection, so invalidate the older load.
             pendingChapterActivation = null
             chapterSelectionGeneration.incrementAndGet()
