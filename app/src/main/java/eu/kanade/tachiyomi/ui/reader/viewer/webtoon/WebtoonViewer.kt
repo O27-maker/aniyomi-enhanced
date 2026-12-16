@@ -104,7 +104,7 @@ class WebtoonViewer(
      * Last real page accepted from the Spread viewport. Unlike currentPage, this is not
      * replaced by a ChapterTransition while the destination chapter is loading.
      */
-    private var spreadLastAcceptedPage: ReaderPage? = null
+    private var spreadLastAcceptedPageIdentity: WebtoonSpreadPageIdentity? = null
 
     /** Invalidates orientation/layout work queued by an older Spread host. */
     private var spreadGeneration = 0L
@@ -533,18 +533,25 @@ class WebtoonViewer(
         val sourceIndex = preferred ?: projection.lastSourceIndexAt(position)
         spreadPreferredSourceIndex = null
 
-        if (displayPosition == null && sourceIndex != null && spreadScrollDirection != 0) {
-            // currentPage can be a ChapterTransition during chapter loading. Keep
-            // comparing against the last accepted ReaderPage so the transition does not
-            // erase the forward-scroll watermark and let an old chapter page become active.
-            val currentSourceIndex = spreadLastAcceptedPage?.let { page ->
-                adapter.items.indexOfFirst { it === page }
-            } ?: -1
+        val candidatePage = sourceIndex?.let { adapter.items.getOrNull(it) } as? ReaderPage
+        val candidateIdentity = candidatePage?.spreadIdentity()
+        if (displayPosition == null && sourceIndex != null && candidatePage != null &&
+            spreadScrollDirection != 0
+        ) {
+            // Resolve the previous watermark against the refreshed adapter by stable
+            // chapter/page identity. ReaderPage object references and source indices can
+            // both change when chapters are reloaded.
+            val watermarkIdentity = spreadLastAcceptedPageIdentity
+            val currentSourceIndex = watermarkIdentity?.let(::sourceIndexForSpreadIdentity) ?: -1
+            val activeChapterIdentity = adapter.currentChapter?.spreadChapterKey()
             if (
                 !WebtoonSpreadScrollGuard.shouldAcceptSelection(
-                    currentSourceIndex,
-                    sourceIndex,
-                    spreadScrollDirection,
+                    currentSourceIndex = currentSourceIndex,
+                    candidateSourceIndex = sourceIndex,
+                    scrollDirection = spreadScrollDirection,
+                    currentIdentity = watermarkIdentity,
+                    candidateIdentity = candidateIdentity,
+                    candidateIsActiveChapter = candidateIdentity?.chapterKey == activeChapterIdentity,
                 )
             ) {
                 return
@@ -562,7 +569,7 @@ class WebtoonViewer(
             projection.sourceItemAt(position, sourceIndex) ?: return
         }
         if (currentPage === item) return
-        if (item is ReaderPage) spreadLastAcceptedPage = item
+        if (item is ReaderPage) spreadLastAcceptedPageIdentity = item.spreadIdentity()
         if (item is ReaderPage && item.chapter !== adapter.currentChapter) {
             // Preserve the exact page crossed into while its chapter is being activated.
             // A preload refresh can arrive first with the old current chapter; do not
@@ -576,6 +583,26 @@ class WebtoonViewer(
             is ChapterTransition -> onTransitionSelected(item)
         }
     }
+
+    private fun sourceIndexForSpreadIdentity(identity: WebtoonSpreadPageIdentity): Int {
+        val exactPageIndex = adapter.items.indexOfFirst { item ->
+            item is ReaderPage && item.spreadIdentity() == identity
+        }
+        if (exactPageIndex >= 0) return exactPageIndex
+
+        // The same chapter may have been rebuilt with a different page object or a
+        // different page list. Its chapter position still gives us a valid ordering
+        // anchor relative to pages from adjacent chapters.
+        return adapter.items.indexOfFirst { item ->
+            item is ReaderPage && item.spreadIdentity().chapterKey == identity.chapterKey
+        }
+    }
+
+    private fun ReaderPage.spreadIdentity(): WebtoonSpreadPageIdentity =
+        WebtoonSpreadPageIdentity(chapter.spreadChapterKey(), index)
+
+    private fun eu.kanade.tachiyomi.ui.reader.model.ReaderChapter.spreadChapterKey(): String =
+        "${chapter.manga_id}:${chapter.url}"
 
     private fun disposeSpreadHost() {
         spreadGeneration++
@@ -594,7 +621,7 @@ class WebtoonViewer(
         spreadRecycler = null
         spreadLayoutManager = null
         spreadScrollDirection = 0
-        spreadLastAcceptedPage = null
+        spreadLastAcceptedPageIdentity = null
     }
 
     private fun disposeSplitScrollHost() {
