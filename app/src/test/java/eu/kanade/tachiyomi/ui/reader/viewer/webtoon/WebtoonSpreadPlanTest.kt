@@ -217,69 +217,129 @@ class WebtoonSpreadPlanTest {
     }
 
     @Test
-    fun `scroll selection cannot regress against stable page identity after refresh`() {
-        val acceptedPage = WebtoonSpreadPageIdentity("manga:chapter-a", 12)
-        val refreshedPage = WebtoonSpreadPageIdentity("manga:chapter-a", 10)
+    fun `fast forward scroll rejects a page from the previous chapter`() {
+        val current = WebtoonSpreadPageIdentity(WebtoonSpreadChapterIdentity("42", "chapter-b"), 0)
+        val previous = WebtoonSpreadPageIdentity(WebtoonSpreadChapterIdentity("42", "chapter-a"), 18)
+
+        assertFalse(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 0,
+                scrollDirection = 1,
+                currentIdentity = current,
+                candidateIdentity = previous,
+                candidateIsActiveChapter = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `fast backward scroll rejects a page from the next chapter`() {
+        val current = WebtoonSpreadPageIdentity(WebtoonSpreadChapterIdentity("42", "chapter-b"), 18)
+        val next = WebtoonSpreadPageIdentity(WebtoonSpreadChapterIdentity("42", "chapter-c"), 0)
+
+        assertFalse(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 0,
+                scrollDirection = -1,
+                currentIdentity = current,
+                candidateIdentity = next,
+                candidateIsActiveChapter = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `chapter reload accepts the correct page when ReaderPage identity changes`() {
+        val chapter = WebtoonSpreadChapterIdentity("42", "chapter-b")
+        val pageBeforeReload = WebtoonSpreadPageIdentity(chapter, 12)
+        // A reloaded chapter creates new ReaderPage instances, but the stable identity matches.
+        val pageAfterReload = WebtoonSpreadPageIdentity(
+            WebtoonSpreadChapterIdentity("42", "chapter-b"),
+            14,
+        )
 
         assertTrue(
             WebtoonSpreadScrollGuard.shouldAcceptSelection(
                 currentSourceIndex = -1,
                 candidateSourceIndex = 4,
                 scrollDirection = 1,
-                currentIdentity = acceptedPage,
-                candidateIdentity = acceptedPage.copy(pageIndex = 14),
-                candidateIsActiveChapter = false,
-            ),
-        )
-        assertFalse(
-            WebtoonSpreadScrollGuard.shouldAcceptSelection(
-                currentSourceIndex = -1,
-                candidateSourceIndex = 4,
-                scrollDirection = 1,
-                currentIdentity = acceptedPage,
-                candidateIdentity = refreshedPage,
-                candidateIsActiveChapter = false,
-            ),
-        )
-        assertTrue(
-            WebtoonSpreadScrollGuard.shouldAcceptSelection(
-                currentSourceIndex = 3,
-                candidateSourceIndex = 5,
-                scrollDirection = 1,
-                currentIdentity = acceptedPage,
-                candidateIdentity = WebtoonSpreadPageIdentity("manga:chapter-b", 0),
-                candidateIsActiveChapter = false,
-            ),
-        )
-        assertFalse(
-            WebtoonSpreadScrollGuard.shouldAcceptSelection(
-                currentSourceIndex = -1,
-                candidateSourceIndex = 0,
-                scrollDirection = 1,
-                currentIdentity = acceptedPage,
-                candidateIdentity = WebtoonSpreadPageIdentity("manga:chapter-old", 8),
-                candidateIsActiveChapter = false,
-            ),
-        )
-        assertTrue(
-            WebtoonSpreadScrollGuard.shouldAcceptSelection(
-                currentSourceIndex = -1,
-                candidateSourceIndex = 0,
-                scrollDirection = 1,
-                currentIdentity = acceptedPage,
-                candidateIdentity = WebtoonSpreadPageIdentity("manga:chapter-next", 0),
+                currentIdentity = pageBeforeReload,
+                candidateIdentity = pageAfterReload,
                 candidateIsActiveChapter = true,
             ),
         )
+    }
+
+    @Test
+    fun `new chapter activation allows the first page of the active chapter`() {
+        val previous = WebtoonSpreadPageIdentity(WebtoonSpreadChapterIdentity("42", "chapter-a"), 18)
+        val firstPage = WebtoonSpreadPageIdentity(WebtoonSpreadChapterIdentity("42", "chapter-b"), 0)
+
         assertTrue(
             WebtoonSpreadScrollGuard.shouldAcceptSelection(
                 currentSourceIndex = -1,
                 candidateSourceIndex = 0,
-                scrollDirection = 0,
-                currentIdentity = acceptedPage,
-                candidateIdentity = refreshedPage,
+                scrollDirection = 1,
+                currentIdentity = previous,
+                candidateIdentity = firstPage,
+                candidateIsActiveChapter = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `direction reversal accepts movement in the new gesture direction`() {
+        val chapter = WebtoonSpreadChapterIdentity("42", "chapter-b")
+        val current = WebtoonSpreadPageIdentity(chapter, 12)
+        val earlier = WebtoonSpreadPageIdentity(chapter, 11)
+        val later = WebtoonSpreadPageIdentity(chapter, 13)
+
+        assertFalse(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 13,
+                scrollDirection = -1,
+                currentIdentity = current,
+                candidateIdentity = later,
                 candidateIsActiveChapter = false,
             ),
         )
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 11,
+                scrollDirection = -1,
+                currentIdentity = current,
+                candidateIdentity = earlier,
+                candidateIsActiveChapter = false,
+            ),
+        )
+        // A new forward gesture supplies a new direction and must allow forward progress again.
+        assertTrue(
+            WebtoonSpreadScrollGuard.shouldAcceptSelection(
+                currentSourceIndex = -1,
+                candidateSourceIndex = 13,
+                scrollDirection = 1,
+                currentIdentity = current,
+                candidateIdentity = later,
+                candidateIsActiveChapter = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `chapter identity is unique within a manga and scoped by manga id`() {
+        val sameChapterAfterReload = WebtoonSpreadChapterIdentity("42", "chapter-a")
+        val differentChapter = WebtoonSpreadChapterIdentity("42", "chapter-b")
+        val sameUrlDifferentManga = WebtoonSpreadChapterIdentity("99", "chapter-a")
+
+        assertEquals(
+            WebtoonSpreadChapterIdentity("42", "chapter-a"),
+            sameChapterAfterReload,
+        )
+        assertFalse(sameChapterAfterReload == differentChapter)
+        assertFalse(sameChapterAfterReload == sameUrlDifferentManga)
     }
 }
