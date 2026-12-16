@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.webtoon
 
 import android.graphics.PointF
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -100,6 +101,27 @@ class WebtoonViewer(
     /** Changes only when the user starts a new Spread drag gesture. */
     private var spreadUserScrollGeneration = 0L
     private var spreadScrollDirection = 0
+    private var spreadTraceGestureId = 0L
+    private var spreadTraceSequence = 0L
+    private var spreadTraceLastDisplayPosition = RecyclerView.NO_POSITION
+
+    private fun traceSpread(event: String, details: String) {
+        spreadTraceSequence++
+        WebtoonSpreadTrace.log(
+            event,
+            "gesture=$spreadTraceGestureId seq=$spreadTraceSequence dir=$spreadScrollDirection $details",
+        )
+    }
+
+    private fun traceChapter(chapter: ReaderChapter?): String = chapter?.let {
+        "manga=${it.chapter.manga_id} chapterHash=${it.urlForSpreadTrace().hashCode().toUInt().toString(16)}"
+    } ?: "chapter=null"
+
+    private fun ReaderChapter.urlForSpreadTrace(): String = chapter.url
+
+    private fun tracePage(page: ReaderPage?): String = page?.let {
+        "${traceChapter(it.chapter)} pageIndex=${it.index} pageNo=${it.number}"
+    } ?: "page=null"
 
     /**
      * Last real page accepted from the Spread viewport. Unlike currentPage, this is not
@@ -326,6 +348,17 @@ class WebtoonViewer(
                     // emit zero-delta or stale callbacks during settling; those must not
                     // erase the direction and allow an older page to become active.
                     if (dy != 0 && spreadScrollDirection == 0) spreadScrollDirection = dy.compareTo(0)
+                    val visibleDisplay = manager.findLastEndVisibleItemPosition()
+                    if (dy != 0 && visibleDisplay != spreadTraceLastDisplayPosition) {
+                        spreadTraceLastDisplayPosition = visibleDisplay
+                        val source = projection.lastSourceIndexAt(visibleDisplay)
+                        val candidate = source?.let { adapter.items.getOrNull(it) }
+                        traceSpread(
+                            "SCROLL_ROW",
+                            "dy=$dy display=$visibleDisplay source=$source item=${candidate?.javaClass?.simpleName} " +
+                                "page=${tracePage(candidate as? ReaderPage)}",
+                        )
+                    }
                     onSpreadScrolled()
                     if ((dy > threshold || dy < -threshold) && activity.viewModel.state.value.menuVisible) {
                         activity.hideMenu()
@@ -346,7 +379,15 @@ class WebtoonViewer(
                         spreadUserScrollGeneration++
                         // A new user gesture may legitimately reverse the previous direction.
                         spreadScrollDirection = 0
+                        spreadTraceGestureId++
+                        spreadTraceLastDisplayPosition = RecyclerView.NO_POSITION
                     }
+                    traceSpread(
+                        "SCROLL_STATE",
+                        "state=$newState first=${manager.findFirstVisibleItemPosition()} " +
+                            "last=${manager.findLastEndVisibleItemPosition()} pendingProjection=$spreadProjectionRefreshPending " +
+                            "pendingChapterRefresh=${pendingSpreadChapterRefresh != null}",
+                    )
                     if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                         val pendingChapters = pendingSpreadChapterRefresh
                         if (pendingChapters != null) {
@@ -466,6 +507,10 @@ class WebtoonViewer(
             // RecyclerView back to an obsolete anchor or cross a chapter boundary.
             if (host.scrollState != RecyclerView.SCROLL_STATE_IDLE) {
                 spreadProjectionRefreshPending = true
+                traceSpread(
+                    "PROJECTION_DEFERRED",
+                    "page=${tracePage(page)} state=${host.scrollState} generation=$expectedGeneration",
+                )
                 return@post
             }
             applySpreadProjectionRefresh(host, expectedGeneration)
@@ -495,6 +540,11 @@ class WebtoonViewer(
         val offset = anchorView?.top ?: 0
         val userScrollGenerationAtRefresh = spreadUserScrollGeneration
 
+        traceSpread(
+            "PROJECTION_REFRESH",
+            "generation=$expectedGeneration firstVisible=$firstVisible sourceAnchor=$sourceAnchor offset=$offset " +
+                "oldUnits=${previousPlan.units.size} newUnits=${nextPlan.units.size}",
+        )
         spreadPlan = nextPlan
         projection.beginProjectionRefresh()
         projection.notifyDataSetChanged()
@@ -517,6 +567,11 @@ class WebtoonViewer(
             // position happens to be unchanged. A regroup can put a different source
             // page at that same row index, which is exactly when RecyclerView's default
             // positional anchoring produces a sudden jump or magnetic snap.
+            traceSpread(
+                "PROJECTION_ANCHOR",
+                "sourceAnchor=$sourceAnchor newDisplay=$newDisplay offset=$offset idle=${host.scrollState == RecyclerView.SCROLL_STATE_IDLE} " +
+                    "generationUnchanged=${spreadUserScrollGeneration == userScrollGenerationAtRefresh} applied=${userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null}",
+            )
             if (userHasNotMoved && newDisplay != null && newDisplay >= 0 && sourceAnchor != null) {
                 manager.scrollToPositionWithOffset(newDisplay, offset)
             }
@@ -534,8 +589,17 @@ class WebtoonViewer(
         val sourceIndex = preferred ?: projection.lastSourceIndexAt(position)
         spreadPreferredSourceIndex = null
 
-        val candidatePage = sourceIndex?.let { adapter.items.getOrNull(it) } as? ReaderPage
+        val candidateItem = sourceIndex?.let { adapter.items.getOrNull(it) }
+        val candidatePage = candidateItem as? ReaderPage
         val candidateIdentity = candidatePage?.spreadIdentity()
+        traceSpread(
+            "SELECTION_CANDIDATE",
+            "display=$position explicit=${displayPosition != null} source=$sourceIndex " +
+                "type=${candidateItem?.javaClass?.simpleName} page=${tracePage(candidatePage)} " +
+                "currentType=${currentPage?.javaClass?.simpleName} currentPage=${tracePage(currentPage as? ReaderPage)} " +
+                "watermark=${spreadLastAcceptedPageIdentity?.let { "${it.chapter.mangaId}:${it.chapter.chapterUrl.hashCode().toUInt().toString(16)}:${it.pageIndex}" }} " +
+                "active=${traceChapter(adapter.currentChapter)}",
+        )
         if (
             displayPosition == null &&
             sourceIndex != null &&
@@ -558,6 +622,10 @@ class WebtoonViewer(
                     candidateIsActiveChapter = candidateIdentity?.chapter == activeChapterIdentity,
                 )
             ) {
+                traceSpread(
+                    "GUARD_REJECT_PAGE",
+                    "source=$sourceIndex candidate=${tracePage(candidatePage)} watermark=$watermarkIdentity resolvedWatermarkSource=$currentSourceIndex",
+                )
                 return
             }
         }
@@ -566,9 +634,18 @@ class WebtoonViewer(
             // RecyclerView may deliver a delayed scroll callback after the source projection
             // has changed. A numeric row position alone is not a stable page identity: verify
             // that the attached holder still represents the exact source pages at that row.
-            val rowView = manager.findViewByPosition(position) ?: return
-            val rowHolder = host.getChildViewHolder(rowView) as? WebtoonSpreadAdapter.RowHolder ?: return
-            projection.sourceItemAtBoundRow(position, rowHolder, sourceIndex) ?: return
+            val rowView = manager.findViewByPosition(position) ?: run {
+                traceSpread("GUARD_REJECT_NO_ROW", "display=$position source=$sourceIndex")
+                return
+            }
+            val rowHolder = host.getChildViewHolder(rowView) as? WebtoonSpreadAdapter.RowHolder ?: run {
+                traceSpread("GUARD_REJECT_NO_HOLDER", "display=$position source=$sourceIndex")
+                return
+            }
+            projection.sourceItemAtBoundRow(position, rowHolder, sourceIndex) ?: run {
+                traceSpread("GUARD_REJECT_STALE_ROW", "display=$position source=$sourceIndex")
+                return
+            }
         } else {
             projection.sourceItemAt(position, sourceIndex) ?: return
         }
@@ -583,9 +660,18 @@ class WebtoonViewer(
         ) {
             // A stale transition row from the opposite chapter boundary can be selected
             // during adapter refresh. It must never reverse an active continuous scroll.
+            traceSpread(
+                "GUARD_REJECT_TRANSITION",
+                "display=$position source=$sourceIndex transition=$item",
+            )
             return
         }
         if (currentPage === item) return
+        traceSpread(
+            if (item is ChapterTransition) "TRANSITION_ACCEPTED" else "PAGE_ACCEPTED",
+            "display=$position source=$sourceIndex type=${item.javaClass.simpleName} " +
+                "page=${tracePage(item as? ReaderPage)} transition=${item as? ChapterTransition}",
+        )
         if (item is ReaderPage) spreadLastAcceptedPageIdentity = item.spreadIdentity()
         if (item is ReaderPage && item.chapter !== adapter.currentChapter) {
             // Preserve the exact page crossed into while its chapter is being activated.
@@ -917,6 +1003,7 @@ class WebtoonViewer(
      * activity of the change and requests the preload of the next chapter if this is the last page.
      */
     private fun onPageSelected(page: ReaderPage, allowPreload: Boolean) {
+        traceSpread("VIEWER_PAGE_SELECTED", "page=${tracePage(page)} active=${traceChapter(adapter.currentChapter)} allowPreload=$allowPreload")
         val pages = page.chapter.pages ?: return
         logcat { "onPageSelected: ${page.number}/${pages.size}" }
         activity.onPageSelected(page)
@@ -939,6 +1026,10 @@ class WebtoonViewer(
      * preload of the destination chapter of the transition.
      */
     private fun onTransitionSelected(transition: ChapterTransition) {
+        traceSpread(
+            "TRANSITION_SELECTED",
+            "type=${transition.javaClass.simpleName} from=${traceChapter(transition.from)} to=${traceChapter(transition.to)}",
+        )
         logcat { "onTransitionSelected: $transition" }
         val toChapter = transition.to
         if (toChapter != null) {
@@ -953,6 +1044,12 @@ class WebtoonViewer(
     override fun setChapters(chapters: ViewerChapters) {
         val sameCurrentChapter = adapter.currentChapter === chapters.currChapter
         val activeSpreadHost = spreadRecycler
+        traceSpread(
+            "SET_CHAPTERS",
+            "sameCurrent=$sameCurrentChapter incoming=${traceChapter(chapters.currChapter)} " +
+                "active=${traceChapter(adapter.currentChapter)} state=${activeSpreadHost?.scrollState} " +
+                "currentType=${currentPage?.javaClass?.simpleName} currentPage=${tracePage(currentPage as? ReaderPage)}",
+        )
         if (
             config.dualPagePresentationMode == DualPagePresentationMode.SPREAD &&
             sameCurrentChapter &&
@@ -963,6 +1060,7 @@ class WebtoonViewer(
             // source sequence during a fling invalidates visible adapter positions and can
             // make a stale row select an earlier chapter. Keep the latest refresh until idle.
             pendingSpreadChapterRefresh = chapters
+            traceSpread("CHAPTER_REFRESH_QUEUED", "incoming=${traceChapter(chapters.currChapter)}")
             return
         }
         if (!sameCurrentChapter) pendingSpreadChapterRefresh = null
