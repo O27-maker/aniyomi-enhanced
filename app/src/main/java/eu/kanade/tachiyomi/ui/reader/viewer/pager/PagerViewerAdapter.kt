@@ -204,11 +204,20 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
      * Ordinary detach/reattach remains reusable until the adapter destroys the tree.
      */
     override fun destroyView(container: ViewGroup, position: Int, view: View) {
-        if (view is SpreadFrameLayout && preservingSpreadHoldersForProjectionChange) {
-            // Keep page holders alive only during orientation-driven regrouping. Ordinary
-            // offscreen page destruction must still release them to avoid caching a whole chapter.
+        if (view is SpreadFrameLayout) {
+            val holders = (0 until view.childCount).mapNotNull { index ->
+                view.getChildAt(index) as? PagerPageHolder
+            }
             view.detachPageHolders()
             view.clearBinding()
+            if (!preservingSpreadHoldersForProjectionChange) {
+                holders.forEach { holder ->
+                    if (spreadPageHolderCache[holder.page] === holder) {
+                        spreadPageHolderCache.remove(holder.page)
+                    }
+                    holder.dispose()
+                }
+            }
         } else {
             disposeViewTree(view)
         }
