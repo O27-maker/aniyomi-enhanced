@@ -70,6 +70,39 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     private var config: Config? = null
 
+    /** Suppress only the second tap in a double-tap gesture; pinch events still pass through. */
+    private fun configureDoubleTapZoom(enabled: Boolean) {
+        val imageView = pageView as? SubsamplingScaleImageView ?: return
+        if (enabled) {
+            imageView.setOnTouchListener(null)
+            return
+        }
+
+        imageView.setOnTouchListener(object : View.OnTouchListener {
+            private var suppressGesture = false
+            private val detector = GestureDetector(
+                context,
+                object : GestureDetector.SimpleOnGestureListener() {
+                    override fun onDoubleTap(e: MotionEvent): Boolean {
+                        suppressGesture = true
+                        return true
+                    }
+                },
+            )
+
+            override fun onTouch(view: View, event: MotionEvent): Boolean {
+                detector.onTouchEvent(event)
+                if (!suppressGesture) return false
+                if (event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL
+                ) {
+                    suppressGesture = false
+                }
+                return true
+            }
+        })
+    }
+
     /** Active Coil request, released when this page holder is recycled. */
     private var imageRequest: Disposable? = null
 
@@ -437,7 +470,10 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     private fun prepareNonAnimatedImageView() {
-        if (pageView is SubsamplingScaleImageView) return
+        if (pageView is SubsamplingScaleImageView) {
+            configureDoubleTapZoom(config?.doubleTapZoomEnabled != false)
+            return
+        }
         // Invalidate callbacks before recycling a view of the previous image type.
         beginImageRequest()
         releasePageView()
@@ -467,6 +503,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         }
         addView(pageView, MATCH_PARENT, MATCH_PARENT)
         pageView?.isVisible = imageContentVisible
+        configureDoubleTapZoom(config?.doubleTapZoomEnabled != false)
     }
 
     private fun SubsamplingScaleImageView.setupZoom(config: Config?) {
@@ -579,10 +616,12 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 setOnDoubleTapListener(
                     object : GestureDetector.SimpleOnGestureListener() {
                         override fun onDoubleTap(e: MotionEvent): Boolean {
-                            if (scale > 1F) {
-                                setScale(1F, e.x, e.y, true)
-                            } else {
-                                setScale(2F, e.x, e.y, true)
+                            if (this@ReaderPageImageView.config?.doubleTapZoomEnabled != false) {
+                                if (scale > 1F) {
+                                    setScale(1F, e.x, e.y, true)
+                                } else {
+                                    setScale(2F, e.x, e.y, true)
+                                }
                             }
                             return true
                         }
@@ -649,6 +688,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val cropBorders: Boolean = false,
         val zoomStartPosition: ZoomStartPosition = ZoomStartPosition.CENTER,
         val landscapeZoom: Boolean = false,
+        val doubleTapZoomEnabled: Boolean = true,
     )
 
     enum class ZoomStartPosition {
