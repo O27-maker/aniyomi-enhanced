@@ -242,6 +242,7 @@ class PagerPageHolder(
                         cropBorders = viewer.config.imageCropBorders,
                         zoomStartPosition = viewer.config.imageZoomType,
                         landscapeZoom = viewer.config.landscapeZoom,
+                        doubleTapZoomEnabled = viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD,
                     ),
                 )
                 if (!isAnimated) {
