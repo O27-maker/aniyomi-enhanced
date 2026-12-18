@@ -265,6 +265,11 @@ class PagerPageHolder(
         viewer.onPageSplit(page, newPage)
     }
 
+    private fun setError() {
+        progressIndicator?.hide()
+        showErrorLayout()
+    }
+
     override fun onImageLoaded() {
         super.onImageLoaded()
         progressIndicator?.hide()
