@@ -500,8 +500,39 @@ abstract class PagerViewer(
             return
         }
 
-        val selectedItem = currentPage ?: adapter.sourceItemAtDisplay(pager.currentItem)
-        val currentChapterPages = adapter.currentChapter?.pages
+        val activeChapter = adapter.currentChapter
+        val currentChapterPages = activeChapter?.pages
+        val pendingActivePage = pendingChapterPageSelection?.takeIf { page ->
+            page.chapter === activeChapter && adapter.items.any { it === page }
+        }
+        val retainedActivePage = (currentPage as? ReaderPage)?.takeIf { page ->
+            page.chapter === activeChapter && adapter.items.any { it === page }
+        }
+        val retainedActiveTransition = when (val transition = currentPage as? ChapterTransition) {
+            is ChapterTransition.Next -> {
+                adapter.nextTransition?.takeIf { it.from === activeChapter }
+            }
+            is ChapterTransition.Prev -> {
+                adapter.items.filterIsInstance<ChapterTransition.Prev>()
+                    .firstOrNull { it.from === activeChapter && it.to === transition.to }
+            }
+            else -> null
+        }
+        // A page from the previous chapter can remain in the adapter as a transition
+        // neighbor after the ViewModel activates the next chapter. It must not remain
+        // the Spread anchor: that would preserve the old chapter's page position and
+        // allow a stale ViewPager callback to reactivate it. Keep a page only when it
+        // belongs to the active chapter; otherwise anchor to the active transition or
+        // the active chapter's requested page.
+        val requestedActivePage = currentChapterPages?.let { pages ->
+            pages.getOrNull(activeChapter.requestedPage.coerceAtLeast(0)) ?: pages.lastOrNull()
+        }?.takeIf { page -> adapter.items.any { it === page } }
+        val selectedItem = pendingActivePage
+            ?: retainedActivePage
+            ?: retainedActiveTransition
+            ?: requestedActivePage
+            ?: currentPage?.takeIf { selected -> adapter.items.any { it === selected } }
+            ?: adapter.sourceItemAtDisplay(pager.currentItem)
         val coverPage = if (this is R2LPagerViewer) {
             currentChapterPages?.lastOrNull()
         } else {
