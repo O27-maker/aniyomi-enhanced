@@ -39,6 +39,9 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
      */
     private var readerThemedContext: android.content.Context? = viewer.activity.createReaderThemeContext()
 
+    /** Reuse decoded page holders when orientation changes regroup Spread display units. */
+    private val spreadPageHolderCache = java.util.IdentityHashMap<ReaderPage, PagerPageHolder>()
+
     /**
      * Updates this adapter with the given [chapters]. It handles setting a few pages of the
      * next/previous chapter to allow seamless transitions and inverting the pages if the viewer
@@ -130,6 +133,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         preprocessed = mutableMapOf()
         items = newItems
         notifyDataSetChanged()
+        pruneSpreadPageHolderCache()
 
         // The owning viewer selects this page after rebuilding its active presentation.
         // Split Scroll disposes its old controller before the source sequence is replaced,
@@ -163,6 +167,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
     internal fun clearSpreadProjection() {
         if (!invalidateSpreadProjection()) return
         notifyDataSetChanged()
+        disposeSpreadPageHolderCache()
     }
 
     /** Drop the derived snapshot without notifying until the source mutation is complete. */
@@ -193,7 +198,15 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
      * Ordinary detach/reattach remains reusable until the adapter destroys the tree.
      */
     override fun destroyView(container: ViewGroup, position: Int, view: View) {
-        disposeViewTree(view)
+        if (view is SpreadFrameLayout) {
+            // Keep page holders alive across projection regrouping. The same source page
+            // may move from a provisional single unit into a pair (or back) as its
+            // orientation becomes known; disposing it here causes a visible reload flash.
+            view.detachPageHolders()
+            view.clearBinding()
+        } else {
+            disposeViewTree(view)
+        }
     }
 
     private fun disposeViewTree(view: View) {
@@ -250,7 +263,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             is SpreadAdapterItemMapper.Unit.Single -> {
                 when (unit.item) {
                     is ReaderPage -> {
-                        val holder = createItemView(unit.item) as PagerPageHolder
+                        val holder = obtainSpreadPageHolder(unit.item)
                         SpreadFrameLayout(container.context).apply {
                             bind(unit, holder, isR2L = isR2L)
                         }
@@ -260,15 +273,41 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
                 }
             }
             is SpreadAdapterItemMapper.Unit.Pair -> {
-                val first = createItemView(unit.first) as? PagerPageHolder
-                    ?: error("The first Spread item is not a reader page")
-                val second = createItemView(unit.second) as? PagerPageHolder
-                    ?: error("The second Spread item is not a reader page")
+                val first = obtainSpreadPageHolder(unit.first)
+                val second = obtainSpreadPageHolder(unit.second)
                 SpreadFrameLayout(container.context).apply {
                     bind(unit, first, second, isR2L)
                 }
             }
         }
+    }
+
+    private fun obtainSpreadPageHolder(page: ReaderPage): PagerPageHolder =
+        spreadPageHolderCache[page] ?: PagerPageHolder(
+            requireNotNull(readerThemedContext),
+            viewer,
+            page,
+        ).also { spreadPageHolderCache[page] = it }
+
+    /** Drop cached holders for pages removed from the authoritative source sequence. */
+    private fun pruneSpreadPageHolderCache() {
+        val iterator = spreadPageHolderCache.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (items.none { it === entry.key }) {
+                (entry.value.parent as? ViewGroup)?.removeView(entry.value)
+                entry.value.dispose()
+                iterator.remove()
+            }
+        }
+    }
+
+    private fun disposeSpreadPageHolderCache() {
+        spreadPageHolderCache.values.forEach { holder ->
+            (holder.parent as? ViewGroup)?.removeView(holder)
+            holder.dispose()
+        }
+        spreadPageHolderCache.clear()
     }
 
     /**
@@ -348,6 +387,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
     }
 
     fun refresh() {
+        disposeSpreadPageHolderCache()
         readerThemedContext = viewer.activity.createReaderThemeContext()
     }
 
@@ -357,6 +397,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
      */
     fun clear() {
         invalidateSpreadProjection()
+        disposeSpreadPageHolderCache()
         items.clear()
         preprocessed.clear()
         nextTransition = null
