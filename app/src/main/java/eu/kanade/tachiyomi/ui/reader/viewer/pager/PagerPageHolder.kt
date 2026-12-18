@@ -192,7 +192,7 @@ class PagerPageHolder(
                         zoomStartPosition = viewer.config.imageZoomType,
                         landscapeZoom = viewer.config.landscapeZoom,
                         doubleTapZoomEnabled =
-                          viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD,
+                        viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD,
                     ),
                 )
                 if (!isAnimated) {
