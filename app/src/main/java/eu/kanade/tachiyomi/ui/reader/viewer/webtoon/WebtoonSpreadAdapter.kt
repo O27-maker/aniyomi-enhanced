@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.webtoon
 
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -41,6 +42,9 @@ internal class WebtoonSpreadAdapter(
             if (!adapter.isPreservingHolders()) releaseCachedPages()
             clearRow()
             boundSourceItems = unit.sourceIndices.mapNotNull { adapter.sourceItems().getOrNull(it) }
+            // Column margins are assigned by physical left/right position. Keep the
+            // row itself LTR even in RTL locales; page order is handled explicitly below.
+            container.layoutDirection = View.LAYOUT_DIRECTION_LTR
             container.orientation = LinearLayout.HORIZONTAL
             when (unit) {
                 is WebtoonSpreadPlan.Unit.Single -> addPage(unit.item as ReaderPage, paired = false)
@@ -197,6 +201,7 @@ internal class WebtoonSpreadAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
         val row = LinearLayout(parent.context).apply {
             layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             orientation = LinearLayout.HORIZONTAL
         }
         return RowHolder(row, this)
