@@ -287,8 +287,12 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
                 }
             }
             is SpreadAdapterItemMapper.Unit.Pair -> {
-                val first = obtainSpreadPageHolder(unit.first)
-                val second = obtainSpreadPageHolder(unit.second)
+                val firstPage = unit.first as? ReaderPage
+                    ?: error("Spread pair contains a non-reader first page")
+                val secondPage = unit.second as? ReaderPage
+                    ?: error("Spread pair contains a non-reader second page")
+                val first = obtainSpreadPageHolder(firstPage)
+                val second = obtainSpreadPageHolder(secondPage)
                 SpreadFrameLayout(container.context).apply {
                     bind(unit, first, second, isR2L)
                 }
