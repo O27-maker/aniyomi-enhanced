@@ -524,8 +524,10 @@ abstract class PagerViewer(
         // allow a stale ViewPager callback to reactivate it. Keep a page only when it
         // belongs to the active chapter; otherwise anchor to the active transition or
         // the active chapter's requested page.
-        val requestedActivePage = currentChapterPages?.let { pages ->
-            pages.getOrNull(activeChapter.requestedPage.coerceAtLeast(0)) ?: pages.lastOrNull()
+        val requestedActivePage = activeChapter?.let { chapter ->
+            chapter.pages?.let { pages ->
+                pages.getOrNull(chapter.requestedPage.coerceAtLeast(0)) ?: pages.lastOrNull()
+            }
         }?.takeIf { page -> adapter.items.any { it === page } }
         val selectedItem = pendingActivePage
             ?: retainedActivePage
