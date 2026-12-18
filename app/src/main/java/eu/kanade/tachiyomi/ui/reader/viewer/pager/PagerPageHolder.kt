@@ -182,7 +182,7 @@ class PagerPageHolder(
                         zoomDuration = viewer.config.doubleTapAnimDuration,
                         minimumScaleType = if (
                             viewer.config.dualPagePresentationMode ==
-                              DualPagePresentationMode.SPREAD
+                            DualPagePresentationMode.SPREAD
                         ) {
                             SCALE_TYPE_FIT_WIDTH
                         } else {
@@ -192,7 +192,7 @@ class PagerPageHolder(
                         zoomStartPosition = viewer.config.imageZoomType,
                         landscapeZoom = viewer.config.landscapeZoom,
                         doubleTapZoomEnabled =
-                            viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD,
+                          viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD,
                     ),
                 )
                 if (!isAnimated) {
