@@ -615,7 +615,19 @@ abstract class PagerViewer(
             splitScrollController = null
         }
         activeSpreadProjection = null
-        val insertPageToSelect = adapter.setChapters(chapters, forceTransition)
+        // setChapters() replaces the authoritative source list and calls notifyDataSetChanged().
+        // ViewPager can synchronously report its old display position during that notification.
+        // In Spread mode that position belongs to the previous projection; interpreting it
+        // against the new source list can select page zero of the previous chapter and activate
+        // that chapter again. Suppress only this transient callback, then let the rebuilt
+        // projection resolve the retained currentPage identity.
+        val wasSuppressingCallbacks = suppressPagerSelectionCallbacks
+        suppressPagerSelectionCallbacks = true
+        val insertPageToSelect = try {
+            adapter.setChapters(chapters, forceTransition)
+        } finally {
+            suppressPagerSelectionCallbacks = wasSuppressingCallbacks
+        }
         // Keep cached zoom only for exact page instances in the new source sequence.
         pageZoomStates.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
         spreadPageOrientations.keys.removeAll { cachedPage -> adapter.items.none { it === cachedPage } }
