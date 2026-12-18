@@ -41,6 +41,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
 
     /** Reuse decoded page holders when orientation changes regroup Spread display units. */
     private val spreadPageHolderCache = java.util.IdentityHashMap<ReaderPage, PagerPageHolder>()
+    private var preservingSpreadHoldersForProjectionChange = false
 
     /**
      * Updates this adapter with the given [chapters]. It handles setting a few pages of the
@@ -160,7 +161,12 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         if (!projection.matchesSource(items)) return false
         spreadProjection = projection
         spreadIsR2L = isR2L
-        notifyDataSetChanged()
+        preservingSpreadHoldersForProjectionChange = true
+        try {
+            notifyDataSetChanged()
+        } finally {
+            preservingSpreadHoldersForProjectionChange = false
+        }
         return true
     }
 
@@ -198,10 +204,9 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
      * Ordinary detach/reattach remains reusable until the adapter destroys the tree.
      */
     override fun destroyView(container: ViewGroup, position: Int, view: View) {
-        if (view is SpreadFrameLayout) {
-            // Keep page holders alive across projection regrouping. The same source page
-            // may move from a provisional single unit into a pair (or back) as its
-            // orientation becomes known; disposing it here causes a visible reload flash.
+        if (view is SpreadFrameLayout && preservingSpreadHoldersForProjectionChange) {
+            // Keep page holders alive only during orientation-driven regrouping. Ordinary
+            // offscreen page destruction must still release them to avoid caching a whole chapter.
             view.detachPageHolders()
             view.clearBinding()
         } else {
