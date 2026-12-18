@@ -182,7 +182,7 @@ class PagerPageHolder(
                         zoomDuration = viewer.config.doubleTapAnimDuration,
                         minimumScaleType = if (
                             viewer.config.dualPagePresentationMode ==
-                                DualPagePresentationMode.SPREAD
+                              DualPagePresentationMode.SPREAD
                         ) {
                             SCALE_TYPE_FIT_WIDTH
                         } else {
