@@ -67,6 +67,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     private var pageView: View? = null
     private var imageContentVisible = true
+    private var spreadColumnIsLeft: Boolean? = null
 
     private var config: Config? = null
 
@@ -151,6 +152,30 @@ open class ReaderPageImageView @JvmOverloads constructor(
         pageView?.isVisible = visible
     }
 
+    /** Align fitted page pixels toward the center seam without cropping or enlarging the page. */
+    fun setSpreadColumn(isLeft: Boolean?) {
+        spreadColumnIsLeft = isLeft
+        post { updateSpreadImageAlignment() }
+    }
+
+    private fun updateSpreadImageAlignment() {
+        val imageView = pageView as? SubsamplingScaleImageView ?: return
+        val isLeft = spreadColumnIsLeft
+        if (isLeft == null) {
+            imageView.translationX = 0f
+            return
+        }
+        if (!imageView.isReady || imageView.width <= 0) return
+        val displayedWidth = imageView.sWidth * imageView.scale
+        val horizontalInset = ((imageView.width - displayedWidth) / 2f).coerceAtLeast(0f)
+        imageView.translationX = if (isLeft) horizontalInset else -horizontalInset
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        updateSpreadImageAlignment()
+    }
+
     var onImageLoaded: (() -> Unit)? = null
     var onImageLoadError: (() -> Unit)? = null
     var onScaleChanged: ((newScale: Float) -> Unit)? = null
@@ -163,6 +188,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     @CallSuper
     open fun onImageLoaded() {
+        updateSpreadImageAlignment()
         onImageLoaded?.invoke()
         background = pageBackground
     }
@@ -174,6 +200,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     @CallSuper
     open fun onScaleChanged(newScale: Float) {
+        updateSpreadImageAlignment()
         onScaleChanged?.invoke(newScale)
     }
 
