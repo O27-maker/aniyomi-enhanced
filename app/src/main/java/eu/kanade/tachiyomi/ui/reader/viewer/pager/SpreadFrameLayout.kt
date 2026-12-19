@@ -71,6 +71,8 @@ internal class SpreadFrameLayout(context: Context) : ViewGroup(context), ViewPag
         removeAllViews()
         projectedUnit = unit
         this.isR2L = isR2L
+        first.setSpreadColumn(if (second == null) null else !isR2L)
+        second?.setSpreadColumn(isR2L)
         addView(first)
         if (second != null) addView(second)
     }
