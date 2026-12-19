@@ -4,7 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.view.LayoutInflater
 import androidx.core.view.isVisible
-import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.SCALE_TYPE_FIT_WIDTH
+import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.SCALE_TYPE_CENTER_INSIDE
 import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
@@ -184,7 +184,7 @@ class PagerPageHolder(
                             viewer.config.dualPagePresentationMode ==
                             DualPagePresentationMode.SPREAD
                         ) {
-                            SCALE_TYPE_FIT_WIDTH
+                            SCALE_TYPE_CENTER_INSIDE
                         } else {
                             viewer.config.imageScaleType
                         },
