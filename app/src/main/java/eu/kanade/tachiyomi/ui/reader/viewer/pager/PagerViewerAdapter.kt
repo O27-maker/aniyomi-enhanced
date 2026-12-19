@@ -161,11 +161,17 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         if (!projection.matchesSource(items)) return false
         spreadProjection = projection
         spreadIsR2L = isR2L
+        // Orientation discovery can regroup the visible page while its image is still
+        // decoding. Preserve each cached holder's in-flight request across the one detach
+        // caused by this structural reparent; cancelling it here restarts READY loading and
+        // produces a one-time flash on the first and final spreads.
+        spreadPageHolderCache.values.forEach(PagerPageHolder::preserveLoadOnNextDetach)
         preservingSpreadHoldersForProjectionChange = true
         try {
             notifyDataSetChanged()
         } finally {
             preservingSpreadHoldersForProjectionChange = false
+            spreadPageHolderCache.values.forEach(PagerPageHolder::clearPreservedLoadOnNextDetach)
         }
         return true
     }
