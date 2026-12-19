@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.content.Context
 import android.view.ViewGroup
-import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
+import kotlin.math.roundToInt
 
 /**
  * Lightweight display container for a Spread item.
