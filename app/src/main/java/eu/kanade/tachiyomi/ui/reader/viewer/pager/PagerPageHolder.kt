@@ -111,7 +111,7 @@ class PagerPageHolder(
 
     private fun traceSpreadLifecycle(event: String, detail: String = "") {
         if (viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
-        android.util.Log.d(
+        android.util.Log.w(
             "AniyomiSpreadTrace",
             "event=$event chapterId=${page.chapter.chapter.id} pageIndex=${page.index} " +
                 "holder=${System.identityHashCode(this)} attached=$isAttachedToWindow " +
