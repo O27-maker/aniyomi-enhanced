@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.content.Context
 import android.view.ViewGroup
+import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
 
 /**
@@ -95,9 +96,8 @@ internal class SpreadFrameLayout(context: Context) : ViewGroup(context), ViewPag
         val slots = if (childCount == 2) SpreadLayoutGeometry.pair(isR2L) else listOf(SpreadLayoutGeometry.single())
 
         for (index in 0 until childCount) {
-            val slot = slots[index]
-            val childWidth = (width * slot.width).toInt()
-            val childWidthSpec = MeasureSpec.makeMeasureSpec(childWidth, MeasureSpec.EXACTLY)
+            val (childLeft, childRight) = childBounds(width, slots[index])
+            val childWidthSpec = MeasureSpec.makeMeasureSpec(childRight - childLeft, MeasureSpec.EXACTLY)
             val childHeightSpec = MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
             getChildAt(index).measure(childWidthSpec, childHeightSpec)
         }
@@ -108,11 +108,22 @@ internal class SpreadFrameLayout(context: Context) : ViewGroup(context), ViewPag
         val width = right - left
         val slots = if (childCount == 2) SpreadLayoutGeometry.pair(isR2L) else listOf(SpreadLayoutGeometry.single())
         for (index in 0 until childCount) {
-            val slot = slots[index]
-            val childLeft = (width * slot.left).toInt()
-            val childRight = (width * slot.right).toInt()
+            val (childLeft, childRight) = childBounds(width, slots[index])
             getChildAt(index).layout(childLeft, 0, childRight, bottom - top)
         }
+    }
+
+    /**
+     * Leave a subtle 1dp reader-background seam between the two page slots.
+     * The gap is split evenly so page order and outer alignment remain unchanged.
+     */
+    private fun childBounds(width: Int, slot: SpreadLayoutGeometry.Slot): Pair<Int, Int> {
+        val gutter = if (childCount == 2) resources.displayMetrics.density.roundToInt().coerceAtLeast(1) else 0
+        val leftInset = if (slot.left > 0f) gutter / 2 else 0
+        val rightInset = if (slot.right < 1f) (gutter + 1) / 2 else 0
+        val left = (width * slot.left).toInt() + leftInset
+        val right = (width * slot.right).toInt() - rightInset
+        return left to right
     }
 
     override fun generateDefaultLayoutParams(): LayoutParams = LayoutParams(
