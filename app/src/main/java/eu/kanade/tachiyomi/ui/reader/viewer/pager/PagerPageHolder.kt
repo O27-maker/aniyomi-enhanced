@@ -51,6 +51,7 @@ class PagerPageHolder(
     private val scope = MainScope()
     private var loadJob: Job? = null
     private var imageRequestStartedForReadyState = false
+    private var preserveLoadOnNextDetach = false
     private var disposed = false
 
     init {
@@ -81,9 +82,23 @@ class PagerPageHolder(
         progressIndicator = null
     }
 
+    /** Keep an in-flight image decode alive while a projection change reparents this cached holder. */
+    internal fun preserveLoadOnNextDetach() {
+        preserveLoadOnNextDetach = true
+    }
+
+    /** Clear an unused preservation request when this holder was not detached by the update. */
+    internal fun clearPreservedLoadOnNextDetach() {
+        preserveLoadOnNextDetach = false
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        if (preserveLoadOnNextDetach) {
+            preserveLoadOnNextDetach = false
+            return
+        }
         loadJob?.cancel()
         loadJob = null
     }
