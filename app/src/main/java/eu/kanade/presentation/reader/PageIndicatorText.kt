@@ -22,11 +22,12 @@ fun PageIndicatorText(
 ) {
     if (currentPage <= 0 || totalPages <= 0) return
 
-    val pageLabel = currentPageEnd
-        ?.takeIf { it > currentPage }
-        ?.let { "$currentPage-$it" }
-        ?: currentPage.toString()
-    val text = "$pageLabel/$totalPages"
+    val spreadEnd = currentPageEnd?.takeIf { it > currentPage }
+    val text = if (spreadEnd != null) {
+        "$currentPage-$spreadEnd/$totalPages"
+    } else {
+        "$currentPage / $totalPages"
+    }
 
     val style = TextStyle(
         color = Color(235, 235, 235),
