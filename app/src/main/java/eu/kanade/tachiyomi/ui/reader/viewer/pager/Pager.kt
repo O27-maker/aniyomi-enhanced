@@ -36,6 +36,14 @@ open class Pager(
             return true
         }
 
+        override fun onDoubleTap(ev: MotionEvent): Boolean {
+            // SingleTapConfirmed is intentionally skipped for a double tap by Android's
+            // detector. Route the second tap through the same tap-zone action so rapid
+            // double/triple tapping can still advance the reader while Spread zoom is off.
+            tapListener?.invoke(ev)
+            return true
+        }
+
         override fun onLongTapConfirmed(ev: MotionEvent) {
             val listener = longTapListener
             if (listener != null && listener.invoke(ev)) {
