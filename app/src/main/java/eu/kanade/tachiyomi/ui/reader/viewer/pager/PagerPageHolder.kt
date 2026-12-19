@@ -175,6 +175,11 @@ class PagerPageHolder(
             }
             withUIContext {
                 if (disposed) return@withUIContext
+                // Resolve Spread grouping before attaching the decoded image to its holder.
+                // If orientation changes the projection, ViewPager can move this cached holder
+                // into its final single/pair frame before the image becomes visible. Doing this
+                // after setImage() causes a visible first-load regrouping flash at chapter edges.
+                viewer.onSpreadPageOrientationKnown(page, spreadOrientation)
                 setImage(
                     source,
                     isAnimated,
@@ -199,7 +204,6 @@ class PagerPageHolder(
                     pageBackground = background
                 }
                 removeErrorLayout()
-                viewer.onSpreadPageOrientationKnown(page, spreadOrientation)
             }
         } catch (e: CancellationException) {
             imageRequestStartedForReadyState = false
