@@ -515,7 +515,7 @@ class ReaderViewModel @JvmOverloads constructor(
      * read, update tracking services, enqueue downloaded chapter deletion, and updating the active chapter if this
      * [page]'s chapter is different from the currently active.
      */
-    fun onPageSelected(page: ReaderPage, spreadPageRange: IntRange? = null) {
+    fun onPageSelected(page: ReaderPage, spreadPageRange: Pair<Int, Int>? = null) {
         // InsertPage doesn't change page progress
         if (page is InsertPage) {
             return
@@ -524,7 +524,7 @@ class ReaderViewModel @JvmOverloads constructor(
         mutableState.update {
             it.copy(
                 spreadPageStart = spreadPageRange?.first,
-                spreadPageEnd = spreadPageRange?.last,
+                spreadPageEnd = spreadPageRange?.second,
             )
         }
 
