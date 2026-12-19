@@ -60,6 +60,7 @@ class PagerPageHolder(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        traceSpreadLifecycle("HOLDER_ATTACHED")
         startLoading()
     }
 
@@ -71,6 +72,7 @@ class PagerPageHolder(
 
     fun dispose() {
         if (disposed) return
+        traceSpreadLifecycle("HOLDER_DISPOSED")
         disposed = true
         captureZoomState()?.let { viewer.savePageZoomState(page, it) }
         loadJob?.cancel()
@@ -94,6 +96,10 @@ class PagerPageHolder(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onDetachedFromWindow() {
+        traceSpreadLifecycle(
+            "HOLDER_DETACHED",
+            "preserved=$preserveLoadOnNextDetach loadActive=${loadJob?.isActive}",
+        )
         super.onDetachedFromWindow()
         if (preserveLoadOnNextDetach) {
             preserveLoadOnNextDetach = false
@@ -101,6 +107,16 @@ class PagerPageHolder(
         }
         loadJob?.cancel()
         loadJob = null
+    }
+
+    private fun traceSpreadLifecycle(event: String, detail: String = "") {
+        if (viewer.config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
+        android.util.Log.d(
+            "AniyomiSpreadTrace",
+            "event=$event chapterId=${page.chapter.chapter.id} pageIndex=${page.index} " +
+                "holder=${System.identityHashCode(this)} attached=$isAttachedToWindow " +
+                "disposed=$disposed $detail",
+        )
     }
 
     private fun initProgressIndicator() {
@@ -194,6 +210,7 @@ class PagerPageHolder(
                 // If orientation changes the projection, ViewPager can move this cached holder
                 // into its final single/pair frame before the image becomes visible. Doing this
                 // after setImage() causes a visible first-load regrouping flash at chapter edges.
+                traceSpreadLifecycle("IMAGE_DECODED", "portrait=$spreadOrientation")
                 viewer.onSpreadPageOrientationKnown(page, spreadOrientation)
                 setImage(
                     source,
@@ -290,6 +307,7 @@ class PagerPageHolder(
     }
 
     override fun onImageLoaded() {
+        traceSpreadLifecycle("IMAGE_VISIBLE")
         super.onImageLoaded()
         progressIndicator?.hide()
         viewer.restorePageZoomState(page, this)
