@@ -515,10 +515,17 @@ class ReaderViewModel @JvmOverloads constructor(
      * read, update tracking services, enqueue downloaded chapter deletion, and updating the active chapter if this
      * [page]'s chapter is different from the currently active.
      */
-    fun onPageSelected(page: ReaderPage) {
+    fun onPageSelected(page: ReaderPage, spreadPageRange: IntRange? = null) {
         // InsertPage doesn't change page progress
         if (page is InsertPage) {
             return
+        }
+
+        mutableState.update {
+            it.copy(
+                spreadPageStart = spreadPageRange?.first,
+                spreadPageEnd = spreadPageRange?.last,
+            )
         }
 
         val selectedChapter = page.chapter
@@ -1083,6 +1090,8 @@ class ReaderViewModel @JvmOverloads constructor(
         val bookmarked: Boolean = false,
         val isLoadingAdjacentChapter: Boolean = false,
         val currentPage: Int = -1,
+        val spreadPageStart: Int? = null,
+        val spreadPageEnd: Int? = null,
 
         /**
          * Viewer used to display the pages (pager, webtoon, ...).

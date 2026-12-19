@@ -355,8 +355,9 @@ class ReaderActivity : BaseActivity() {
 
             if (!state.menuVisible && showPageNumber) {
                 PageIndicatorText(
-                    currentPage = state.currentPage,
+                    currentPage = state.spreadPageStart ?: state.currentPage,
                     totalPages = state.totalPages,
+                    currentPageEnd = state.spreadPageEnd,
                 )
             }
         }
@@ -688,8 +689,8 @@ class ReaderActivity : BaseActivity() {
      * Called from the viewer whenever a [page] is marked as active. It updates the values of the
      * bottom menu and delegates the change to the presenter.
      */
-    fun onPageSelected(page: ReaderPage) {
-        viewModel.onPageSelected(page)
+    fun onPageSelected(page: ReaderPage, spreadPageRange: IntRange? = null) {
+        viewModel.onPageSelected(page, spreadPageRange)
     }
 
     /**

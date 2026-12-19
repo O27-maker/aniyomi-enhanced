@@ -442,10 +442,25 @@ abstract class PagerViewer(
         if (currentPage === page) holder.onPageSelected(currentPageForward)
     }
 
+    /**
+     * Returns the source page-number range represented by the active Spread pair.
+     * Single-page units and non-Spread presentations keep the ordinary page counter.
+     */
+    private fun spreadPageRangeFor(page: ReaderPage): IntRange? {
+        if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return null
+        val pair = activeSpreadProjection?.units?.firstOrNull { unit ->
+            unit is SpreadAdapterItemMapper.Unit.Pair<*> &&
+                (unit.first === page || unit.second === page)
+        } as? SpreadAdapterItemMapper.Unit.Pair<*> ?: return null
+        val first = pair.first as? ReaderPage ?: return null
+        val second = pair.second as? ReaderPage ?: return null
+        return minOf(first.number, second.number)..maxOf(first.number, second.number)
+    }
+
     private fun onReaderPageSelected(page: ReaderPage, allowPreload: Boolean, forward: Boolean) {
         val pages = page.chapter.pages ?: return
         logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
-        activity.onPageSelected(page)
+        activity.onPageSelected(page, spreadPageRangeFor(page))
 
         // Notify holder of page change
         getPageHolder(page)?.onPageSelected(forward)
