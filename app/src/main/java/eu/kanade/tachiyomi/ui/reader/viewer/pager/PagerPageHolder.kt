@@ -56,9 +56,10 @@ class PagerPageHolder(
 
     /** Notifies the owning Spread frame when this page has finished loading. */
     private var spreadImageLoadedListener: (() -> Unit)? = null
+    private var spreadImageLoadFinished = false
 
     internal val isImageReadyForSpread: Boolean
-        get() = isPortraitForSpread != null
+        get() = spreadImageLoadFinished
 
     internal fun setSpreadImageLoadedListener(listener: (() -> Unit)?) {
         spreadImageLoadedListener = listener
@@ -193,6 +194,7 @@ class PagerPageHolder(
     }
 
     private suspend fun setImage() {
+        spreadImageLoadFinished = false
         progressIndicator?.setProgress(0)
         val streamFn = page.stream ?: run {
             imageRequestStartedForReadyState = false
@@ -317,6 +319,7 @@ class PagerPageHolder(
     }
 
     override fun onImageLoaded() {
+        spreadImageLoadFinished = true
         traceSpreadLifecycle("IMAGE_VISIBLE")
         super.onImageLoaded()
         progressIndicator?.hide()
@@ -326,6 +329,7 @@ class PagerPageHolder(
     }
 
     override fun onImageLoadError() {
+        spreadImageLoadFinished = true
         super.onImageLoadError()
         setError()
         spreadImageLoadedListener?.invoke()
