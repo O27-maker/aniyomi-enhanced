@@ -191,12 +191,11 @@ internal data class WebtoonSpreadPlan<T>(
                     // Reserve this source pair as one row while dimensions are unknown.
                     units += Unit.Pending(index, item, index + 1, next!!)
                     index += 2
-                } else if (adjacentCanPair && (currentOrientation == false || nextOrientation == false)) {
-                    // Keep row indices stable after a wide page is identified. Reflow the
-                    // same two source pages vertically instead of splitting the pair and
-                    // shifting every later RecyclerView position.
-                    units += Unit.Stack(index, item, index + 1, next!!)
-                    index += 2
+                } else if (currentOrientation == false || (adjacentCanPair && nextOrientation == false)) {
+                    // Wide pages are standalone. Do not stack a wide page with its
+                    // portrait neighbour; let the next source page form its own spread.
+                    units += Unit.Single(index, item)
+                    index++
                 } else {
                     units += Unit.Single(index, item)
                     index++
