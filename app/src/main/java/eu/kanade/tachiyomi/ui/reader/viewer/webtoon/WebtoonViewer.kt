@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.WebtoonLayoutManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
+import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
@@ -455,7 +456,7 @@ class WebtoonViewer(
             items = adapter.items,
             isBoundary = { it is ChapterTransition },
             isPortrait = { item -> (item as? ReaderPage)?.let { spreadOrientations[it] } },
-            canPair = { it is ReaderPage },
+            canPair = { it is ReaderPage && it !is InsertPage },
             canPairWithNext = { first, second ->
                 first is ReaderPage && second is ReaderPage && first.chapter === second.chapter
             },
