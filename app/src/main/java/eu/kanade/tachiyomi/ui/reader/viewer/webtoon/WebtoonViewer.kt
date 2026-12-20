@@ -409,14 +409,8 @@ class WebtoonViewer(
             )
             when (config.navigator.getAction(position)) {
                 NavigationRegion.MENU -> activity.toggleMenu()
-                NavigationRegion.NEXT, NavigationRegion.RIGHT -> {
-                    host.scrollBy(0, scrollDistance)
-                    host.post { activity.showMenu() }
-                }
-                NavigationRegion.PREV, NavigationRegion.LEFT -> {
-                    host.scrollBy(0, -scrollDistance)
-                    host.post { activity.showMenu() }
-                }
+                NavigationRegion.NEXT, NavigationRegion.RIGHT -> host.scrollBy(0, scrollDistance)
+                NavigationRegion.PREV, NavigationRegion.LEFT -> host.scrollBy(0, -scrollDistance)
             }
         }
         host.longTapListener = { event ->
