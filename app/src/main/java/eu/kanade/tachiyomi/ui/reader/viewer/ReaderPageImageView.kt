@@ -149,7 +149,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
     /** Show or hide decoded pixels while retaining the loading overlay and image state. */
     fun setImageContentVisible(visible: Boolean) {
         imageContentVisible = visible
-        pageView?.isVisible = visible
+        // INVISIBLE keeps the image view measured so SubsamplingScaleImageView can
+        // decode and become ready while a Spread pair waits for its partner.
+        pageView?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     }
 
     /** Align fitted page pixels toward the center seam without cropping or enlarging the page. */
@@ -529,7 +531,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             setOnClickListener { this@ReaderPageImageView.onViewClicked() }
         }
         addView(pageView, MATCH_PARENT, MATCH_PARENT)
-        pageView?.isVisible = imageContentVisible
+        pageView?.visibility = if (imageContentVisible) View.VISIBLE else View.INVISIBLE
         configureDoubleTapZoom(config?.doubleTapZoomEnabled != false)
     }
 
@@ -576,13 +578,13 @@ open class ReaderPageImageView @JvmOverloads constructor(
         when (data) {
             is BitmapDrawable -> {
                 setImage(ImageSource.bitmap(data.bitmap))
-                isVisible = imageContentVisible
+                visibility = if (imageContentVisible) View.VISIBLE else View.INVISIBLE
             }
             is BufferedSource -> {
                 if (!isWebtoon || alwaysDecodeLongStripWithSSIV) {
                     setHardwareConfig(ImageUtil.canUseHardwareBitmap(data))
                     setImage(ImageSource.inputStream(data.inputStream()))
-                    isVisible = imageContentVisible
+                    visibility = if (imageContentVisible) View.VISIBLE else View.INVISIBLE
                     return@apply
                 }
 
