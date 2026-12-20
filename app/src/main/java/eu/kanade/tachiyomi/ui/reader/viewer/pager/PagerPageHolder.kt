@@ -54,6 +54,16 @@ class PagerPageHolder(
     private var preserveLoadOnNextDetach = false
     private var disposed = false
 
+    /** Notifies the owning Spread frame when this page has finished loading. */
+    private var spreadImageLoadedListener: (() -> Unit)? = null
+
+    internal val isImageReadyForSpread: Boolean
+        get() = isPortraitForSpread != null
+
+    internal fun setSpreadImageLoadedListener(listener: (() -> Unit)?) {
+        spreadImageLoadedListener = listener
+    }
+
     init {
         startLoading()
     }
@@ -312,11 +322,13 @@ class PagerPageHolder(
         progressIndicator?.hide()
         viewer.restorePageZoomState(page, this)
         viewer.onSpreadPageOrientationReady(page)
+        spreadImageLoadedListener?.invoke()
     }
 
     override fun onImageLoadError() {
         super.onImageLoadError()
         setError()
+        spreadImageLoadedListener?.invoke()
     }
 
     override fun onScaleChanged(newScale: Float) {
