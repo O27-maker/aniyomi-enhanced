@@ -74,6 +74,34 @@ internal class SpreadFrameLayout(context: Context) : ViewGroup(context), ViewPag
         this.isR2L = isR2L
         first.setSpreadColumn(if (second == null) null else !isR2L)
         second?.setSpreadColumn(isR2L)
+        if (second == null) {
+            first.setSpreadImageLoadedListener(null)
+            first.setImageContentVisible(true)
+        } else {
+            // Reveal a new pair as one unit. Both page holders keep loading independently,
+            // but neither decoded page is shown until its partner is ready as well.
+            var firstReady = first.isImageReadyForSpread
+            var secondReady = second.isImageReadyForSpread
+            first.setImageContentVisible(false)
+            second.setImageContentVisible(false)
+            val revealPairWhenReady = {
+                if (firstReady && secondReady) {
+                    first.setImageContentVisible(true)
+                    second.setImageContentVisible(true)
+                    first.setSpreadImageLoadedListener(null)
+                    second.setSpreadImageLoadedListener(null)
+                }
+            }
+            first.setSpreadImageLoadedListener {
+                firstReady = true
+                revealPairWhenReady()
+            }
+            second.setSpreadImageLoadedListener {
+                secondReady = true
+                revealPairWhenReady()
+            }
+            revealPairWhenReady()
+        }
         addView(first)
         if (second != null) addView(second)
     }
