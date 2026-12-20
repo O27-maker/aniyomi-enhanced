@@ -367,7 +367,11 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         }
 
     private fun traceSpreadAdapter(event: String, detail: String) {
-        if (viewer.config.dualPagePresentationMode != eu.kanade.tachiyomi.ui.reader.setting.DualPagePresentationMode.SPREAD) return
+        if (viewer.config.dualPagePresentationMode !=
+            eu.kanade.tachiyomi.ui.reader.setting.DualPagePresentationMode.SPREAD
+        ) {
+            return
+        }
         android.util.Log.w("AniyomiSpreadTrace", "event=$event $detail")
     }
 
