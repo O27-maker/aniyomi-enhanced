@@ -36,7 +36,8 @@ internal data class SpreadAdapterProjection<T>(
             adapterItems = adapterItems,
             selectedAdapterIndex = selectedAdapterIndex,
             isBoundary = { it is ChapterTransition },
-            canPair = { item -> item is ReaderPage && item !is InsertPage && isPortraitPage(item) != false },
+            // Never provisionally pair a page whose dimensions are still unknown. Otherwise a landscape page can briefly occupy a half-width pair and force a visible pair-to-single regroup when decoding reports its actual orientation.
+            canPair = { item -> item is ReaderPage && item !is InsertPage && isPortraitPage(item) == true },
             canPairTogether = { first, second ->
                 val firstPage = first as? ReaderPage
                 val secondPage = second as? ReaderPage
