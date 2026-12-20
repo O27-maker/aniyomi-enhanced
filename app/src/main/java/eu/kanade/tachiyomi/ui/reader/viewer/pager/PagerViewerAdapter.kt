@@ -42,6 +42,9 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
     /** Reuse decoded page holders when orientation changes regroup Spread display units. */
     private val spreadPageHolderCache = java.util.IdentityHashMap<ReaderPage, PagerPageHolder>()
 
+    /** Retain cached holders shared by the old and incoming chapter source lists during adapter replacement. */
+    private val pendingSpreadHolderRetention = java.util.IdentityHashMap<ReaderPage, Boolean>()
+
     /**
      * Updates this adapter with the given [chapters]. It handles setting a few pages of the
      * next/previous chapter to allow seamless transitions and inverting the pages if the viewer
@@ -129,6 +132,14 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             newItems.reverse()
         }
 
+        // Chapter refreshes commonly move the already-loaded next chapter into the current slot.
+        // Keep those exact page holders alive if ViewPager destroys their old frames before the
+        // replacement Spread projection has been installed.
+        pendingSpreadHolderRetention.clear()
+        spreadPageHolderCache.keys
+            .filter { page -> newItems.any { it === page } }
+            .forEach { page -> pendingSpreadHolderRetention[page] = true }
+
         invalidateSpreadProjection()
         preprocessed = mutableMapOf()
         items = newItems
@@ -171,6 +182,9 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         // preservation therefore belongs in destroyView(), where we can distinguish
         // frames invalidated by this projection change from ordinary off-screen recycling.
         notifyDataSetChanged()
+        // Any frame destroyed after this point is classified against the installed projection;
+        // source-update retention is only needed while the projection is temporarily absent.
+        pendingSpreadHolderRetention.clear()
         return true
     }
 
@@ -232,20 +246,25 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             // Only holders inside a frame invalidated by regrouping are retained.
             // Mark them immediately before detaching: ViewPager can destroy frames
             // asynchronously after setSpreadProjection() has already returned.
-            if (invalidatedByProjectionChange) {
-                holders.forEach { holder ->
-                    if (spreadPageHolderCache[holder.page] === holder &&
-                        items.any { it === holder.page }
-                    ) {
-                        holder.preserveLoadOnNextDetach()
-                    }
+            val retainedHolderIds = java.util.Collections.newSetFromMap(
+                java.util.IdentityHashMap<PagerPageHolder, Boolean>(),
+            )
+            holders.forEach { holder ->
+                val retainedAcrossSourceUpdate = pendingSpreadHolderRetention.containsKey(holder.page)
+                if ((invalidatedByProjectionChange || retainedAcrossSourceUpdate) &&
+                    spreadPageHolderCache[holder.page] === holder &&
+                    items.any { it === holder.page }
+                ) {
+                    holder.preserveLoadOnNextDetach()
+                    retainedHolderIds.add(holder)
+                    pendingSpreadHolderRetention.remove(holder.page)
                 }
             }
 
             view.detachPageHolders()
             view.clearBinding()
             holders.forEach { holder ->
-                val keepForRegrouping = invalidatedByProjectionChange &&
+                val keepForRegrouping = (invalidatedByProjectionChange || retainedHolderIds.contains(holder)) &&
                     spreadPageHolderCache[holder.page] === holder &&
                     items.any { it === holder.page }
                 if (!keepForRegrouping) {
