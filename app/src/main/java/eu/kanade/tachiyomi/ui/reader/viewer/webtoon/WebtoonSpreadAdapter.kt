@@ -6,6 +6,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import java.util.IdentityHashMap
@@ -60,6 +61,7 @@ internal class WebtoonSpreadAdapter(
                     ordered.forEachIndexed { index, page ->
                         // Keep both provisional cells hidden behind their own loading
                         // indicators until both images are decoded and the pair is final.
+                        if (index == 1) addSpreadGutter()
                         addPage(page as ReaderPage, paired = true, pending = true, leftColumn = index == 0)
                     }
                 }
@@ -70,6 +72,7 @@ internal class WebtoonSpreadAdapter(
                         listOf(unit.first, unit.second)
                     }
                     ordered.forEachIndexed { index, page ->
+                        if (index == 1) addSpreadGutter()
                         addPage(page as ReaderPage, paired = true, leftColumn = index == 0)
                     }
                 }
@@ -91,6 +94,15 @@ internal class WebtoonSpreadAdapter(
                     container.addView(transition)
                 }
             }
+        }
+
+        /** Match the pager reader's subtle 1dp reader-background seam. */
+        private fun addSpreadGutter() {
+            val width = container.resources.displayMetrics.density.roundToInt().coerceAtLeast(1)
+            container.addView(
+                View(container.context),
+                LinearLayout.LayoutParams(width, MATCH_PARENT),
+            )
         }
 
         private fun addPage(
