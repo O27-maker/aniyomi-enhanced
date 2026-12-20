@@ -226,7 +226,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             }
             traceSpreadAdapter(
                 "FRAME_DESTROY",
-                "frame=${System.identityHashCode(view)} unit=${describeSpreadUnit(oldUnit)} " +
+                "frame=${System.identityHashCode(view)} unit=${oldUnit?.let(::describeSpreadUnit) ?: "none"} " +
                     "invalidated=$invalidatedByProjectionChange holders=$holderDetails",
             )
             // Only holders inside a frame invalidated by regrouping are retained.
