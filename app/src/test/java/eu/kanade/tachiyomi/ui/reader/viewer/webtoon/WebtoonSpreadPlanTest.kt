@@ -32,11 +32,12 @@ class WebtoonSpreadPlanTest {
         )
 
         assertEquals(
-            listOf(listOf(0, 1), listOf(2, 3), listOf(4)),
+            listOf(listOf(0), listOf(1), listOf(2, 3), listOf(4)),
             plan.units.map { it.sourceIndices },
         )
-        assertTrue(plan.units[0] is WebtoonSpreadPlan.Unit.Stack)
-        assertTrue(plan.units[1] is WebtoonSpreadPlan.Unit.Pending)
+        assertTrue(plan.units[0] is WebtoonSpreadPlan.Unit.Single)
+        assertTrue(plan.units[1] is WebtoonSpreadPlan.Unit.Single)
+        assertTrue(plan.units[2] is WebtoonSpreadPlan.Unit.Pending)
     }
 
     @Test
@@ -191,9 +192,9 @@ class WebtoonSpreadPlanTest {
             isPortrait = { if (it == "unknown") null else false },
         )
 
-        assertTrue(plan.units.first() is WebtoonSpreadPlan.Unit.Stack)
+        assertTrue(plan.units.all { it is WebtoonSpreadPlan.Unit.Single })
         assertFalse(plan.units.first() is WebtoonSpreadPlan.Unit.Pending)
-        assertEquals(listOf(listOf(0, 1)), plan.units.map { it.sourceIndices })
+        assertEquals(listOf(listOf(0), listOf(1)), plan.units.map { it.sourceIndices })
     }
 
     @Test
