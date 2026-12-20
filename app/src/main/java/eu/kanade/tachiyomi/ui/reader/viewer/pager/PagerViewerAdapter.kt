@@ -158,8 +158,15 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         isR2L: Boolean,
     ): Boolean {
         if (!projection.matchesSource(items)) return false
+        val previousUnits = spreadProjection?.units.orEmpty()
         spreadProjection = projection
         spreadIsR2L = isR2L
+        traceSpreadAdapter(
+            "PROJECTION_REPLACED",
+            "oldCount=${previousUnits.size} newCount=${projection.units.size} " +
+                "old=${previousUnits.joinToString { describeSpreadUnit(it) }} " +
+                "new=${projection.units.joinToString { describeSpreadUnit(it) }}",
+        )
         // ViewPager may destroy obsolete frames after this method returns. Holder
         // preservation therefore belongs in destroyView(), where we can distinguish
         // frames invalidated by this projection change from ordinary off-screen recycling.
@@ -211,6 +218,11 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
                     SpreadAdapterItemMapper.sameSourceIdentity(oldUnit, candidate)
                 } == true
 
+            traceSpreadAdapter(
+                "FRAME_DESTROY",
+                "frame=${System.identityHashCode(view)} unit=${describeSpreadUnit(oldUnit)} " +
+                    "invalidated=$invalidatedByProjectionChange holders=${holders.joinToString { holder -> "${holder.page.number}:${System.identityHashCode(holder)}:cached=${spreadPageHolderCache[holder.page] === holder}" }}",
+            )
             // Only holders inside a frame invalidated by regrouping are retained.
             // Mark them immediately before detaching: ViewPager can destroy frames
             // asynchronously after setSpreadProjection() has already returned.
@@ -292,6 +304,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         unit: SpreadAdapterItemMapper.Unit<Any>,
         isR2L: Boolean,
     ): View {
+        traceSpreadAdapter("FRAME_CREATE", "frameUnit=${describeSpreadUnit(unit)}")
         return when (unit) {
             is SpreadAdapterItemMapper.Unit.Single -> {
                 when (unit.item) {
@@ -320,11 +333,37 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
     }
 
     private fun obtainSpreadPageHolder(page: ReaderPage): PagerPageHolder =
-        spreadPageHolderCache[page] ?: PagerPageHolder(
+        spreadPageHolderCache[page]?.also {
+            traceSpreadAdapter(
+                "HOLDER_REUSE",
+                "page=${page.number} holder=${System.identityHashCode(it)} attached=${it.isAttachedToWindow}",
+            )
+        } ?: PagerPageHolder(
             requireNotNull(readerThemedContext),
             viewer,
             page,
-        ).also { spreadPageHolderCache[page] = it }
+        ).also {
+            spreadPageHolderCache[page] = it
+            traceSpreadAdapter("HOLDER_CREATE", "page=${page.number} holder=${System.identityHashCode(it)}")
+        }
+
+    private fun describeSpreadUnit(unit: SpreadAdapterItemMapper.Unit<*>): String =
+        when (unit) {
+            is SpreadAdapterItemMapper.Unit.Single -> {
+                val page = unit.item as? ReaderPage
+                "S(${page?.number ?: "transition"}@${unit.adapterIndex})"
+            }
+            is SpreadAdapterItemMapper.Unit.Pair -> {
+                val first = unit.first as? ReaderPage
+                val second = unit.second as? ReaderPage
+                "P(${first?.number ?: "?"}+${second?.number ?: "?"}@${unit.firstAdapterIndex})"
+            }
+        }
+
+    private fun traceSpreadAdapter(event: String, detail: String) {
+        if (viewer.config.dualPagePresentationMode != eu.kanade.tachiyomi.ui.reader.setting.DualPagePresentationMode.SPREAD) return
+        android.util.Log.w("AniyomiSpreadTrace", "event=$event $detail")
+    }
 
     /** Drop cached holders for pages removed from the authoritative source sequence. */
     private fun pruneSpreadPageHolderCache() {
