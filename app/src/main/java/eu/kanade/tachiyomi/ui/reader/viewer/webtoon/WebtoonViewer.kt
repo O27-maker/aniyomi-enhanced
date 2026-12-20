@@ -324,10 +324,10 @@ class WebtoonViewer(
         host.setItemViewCacheSize(RECYCLER_VIEW_CACHE_SIZE)
         host.itemAnimator = null
         host.isFocusable = false
-        // Spread pages use their own SubsamplingScaleImageView/PhotoView gestures.
-        // Scaling the RecyclerView itself distorts row geometry and breaks scrolling.
+        // Scale the continuous Spread viewport as one surface so both pages zoom
+        // together, including single wide pages and other standalone page types.
         host.doubleTapZoom = false
-        host.pinchZoomEnabled = false
+        host.pinchZoomEnabled = true
         host.zoomOutDisabled = config.zoomOutDisabled
         host.layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
         host.layoutManager = manager
@@ -409,8 +409,14 @@ class WebtoonViewer(
             )
             when (config.navigator.getAction(position)) {
                 NavigationRegion.MENU -> activity.toggleMenu()
-                NavigationRegion.NEXT, NavigationRegion.RIGHT -> host.scrollBy(0, scrollDistance)
-                NavigationRegion.PREV, NavigationRegion.LEFT -> host.scrollBy(0, -scrollDistance)
+                NavigationRegion.NEXT, NavigationRegion.RIGHT -> {
+                    activity.showMenu()
+                    host.scrollBy(0, scrollDistance)
+                }
+                NavigationRegion.PREV, NavigationRegion.LEFT -> {
+                    activity.showMenu()
+                    host.scrollBy(0, -scrollDistance)
+                }
             }
         }
         host.longTapListener = { event ->
