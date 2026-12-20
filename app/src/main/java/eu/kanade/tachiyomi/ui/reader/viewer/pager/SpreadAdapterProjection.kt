@@ -36,8 +36,11 @@ internal data class SpreadAdapterProjection<T>(
             adapterItems = adapterItems,
             selectedAdapterIndex = selectedAdapterIndex,
             isBoundary = { it is ChapterTransition },
-            // Never provisionally pair a page whose dimensions are still unknown. Otherwise a landscape page can briefly occupy a half-width pair and force a visible pair-to-single regroup when decoding reports its actual orientation.
-            canPair = { item -> item is ReaderPage && item !is InsertPage && isPortraitPage(item) == true },
+            // Keep unknown pages provisionally paired so the first portrait page does not
+            // appear alone before its partner is ready. SpreadFrameLayout holds both page
+            // images hidden until the pair is fully loaded. If either page is landscape,
+            // its orientation callback rebuilds the projection before that image is shown.
+            canPair = { item -> item is ReaderPage && item !is InsertPage && isPortraitPage(item) != false },
             canPairTogether = { first, second ->
                 val firstPage = first as? ReaderPage
                 val secondPage = second as? ReaderPage
