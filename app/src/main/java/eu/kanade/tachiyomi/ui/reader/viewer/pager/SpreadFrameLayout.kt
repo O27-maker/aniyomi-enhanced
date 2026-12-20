@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.content.Context
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.ViewGroup
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
 import kotlin.math.roundToInt
@@ -15,6 +17,44 @@ import kotlin.math.roundToInt
 internal class SpreadFrameLayout(context: Context) : ViewGroup(context), ViewPagerAdapter.PositionableView {
 
     private var projectedUnit: SpreadAdapterItemMapper.Unit<Any>? = null
+
+    /** One zoom transform belongs to the complete spread, never to either page. */
+    private var spreadScale = 1f
+    private val spreadScaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                spreadScale = (spreadScale * detector.scaleFactor).coerceIn(0.125f, 3f)
+                scaleX = spreadScale
+                scaleY = spreadScale
+                return true
+            }
+        },
+    )
+
+    private var interceptSpreadPinch = false
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        spreadScaleDetector.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount >= 2) {
+            interceptSpreadPinch = true
+        }
+        if (interceptSpreadPinch) {
+            if (event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                interceptSpreadPinch = false
+            }
+            return true
+        }
+        return super.onInterceptTouchEvent(event)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean = true
 
     /** Stable source identity used by ViewPagerAdapter when it repositions instantiated frames. */
     override val item: Any
@@ -71,6 +111,9 @@ internal class SpreadFrameLayout(context: Context) : ViewGroup(context), ViewPag
         // detach, not permanent disposal, and resumes its state collector on reattach.
         removeAllViews()
         projectedUnit = unit
+        spreadScale = 1f
+        scaleX = 1f
+        scaleY = 1f
         this.isR2L = isR2L
         first.setSpreadColumn(if (second == null) null else !isR2L)
         second?.setSpreadColumn(isR2L)
