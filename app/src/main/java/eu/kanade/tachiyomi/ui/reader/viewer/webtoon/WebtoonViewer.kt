@@ -410,12 +410,12 @@ class WebtoonViewer(
             when (config.navigator.getAction(position)) {
                 NavigationRegion.MENU -> activity.toggleMenu()
                 NavigationRegion.NEXT, NavigationRegion.RIGHT -> {
-                    activity.showMenu()
                     host.scrollBy(0, scrollDistance)
+                    host.post { activity.showMenu() }
                 }
                 NavigationRegion.PREV, NavigationRegion.LEFT -> {
-                    activity.showMenu()
                     host.scrollBy(0, -scrollDistance)
+                    host.post { activity.showMenu() }
                 }
             }
         }
