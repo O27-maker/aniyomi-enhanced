@@ -218,10 +218,16 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
                     SpreadAdapterItemMapper.sameSourceIdentity(oldUnit, candidate)
                 } == true
 
+            val holderDetails = holders.joinToString { holder ->
+                val pageNumber = holder.page.number
+                val holderId = System.identityHashCode(holder)
+                val isCached = spreadPageHolderCache[holder.page] === holder
+                "$pageNumber:$holderId:cached=$isCached"
+            }
             traceSpreadAdapter(
                 "FRAME_DESTROY",
                 "frame=${System.identityHashCode(view)} unit=${describeSpreadUnit(oldUnit)} " +
-                    "invalidated=$invalidatedByProjectionChange holders=${holders.joinToString { holder -> "${holder.page.number}:${System.identityHashCode(holder)}:cached=${spreadPageHolderCache[holder.page] === holder}" }}",
+                    "invalidated=$invalidatedByProjectionChange holders=$holderDetails",
             )
             // Only holders inside a frame invalidated by regrouping are retained.
             // Mark them immediately before detaching: ViewPager can destroy frames
