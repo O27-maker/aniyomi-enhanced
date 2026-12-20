@@ -92,9 +92,37 @@ class WebtoonRecyclerView @JvmOverloads constructor(
         super.onMeasure(widthSpec, heightSpec)
     }
 
+    /**
+     * Observe gestures before child page views can consume their touch stream.
+     * This keeps navigation taps working over image surfaces and lets the Spread
+     * host own the complete two-finger gesture instead of zooming one page.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (pinchZoomEnabled) scaleDetector.onTouchEvent(ev)
+        detector.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private var interceptSpreadPinch = false
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (pinchZoomEnabled) {
+            if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN && ev.pointerCount >= 2) {
+                interceptSpreadPinch = true
+            }
+            if (interceptSpreadPinch) {
+                if (ev.actionMasked == MotionEvent.ACTION_UP ||
+                    ev.actionMasked == MotionEvent.ACTION_CANCEL
+                ) {
+                    interceptSpreadPinch = false
+                }
+                return true
+            }
+        }
+        return super.onInterceptTouchEvent(ev)
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (pinchZoomEnabled) scaleDetector.onTouchEvent(e)
-        detector.onTouchEvent(e)
         return super.onTouchEvent(e)
     }
 
