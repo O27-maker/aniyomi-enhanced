@@ -41,7 +41,6 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
 
     /** Reuse decoded page holders when orientation changes regroup Spread display units. */
     private val spreadPageHolderCache = java.util.IdentityHashMap<ReaderPage, PagerPageHolder>()
-    private var preservingSpreadHoldersForProjectionChange = false
 
     /**
      * Updates this adapter with the given [chapters]. It handles setting a few pages of the
@@ -161,18 +160,10 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         if (!projection.matchesSource(items)) return false
         spreadProjection = projection
         spreadIsR2L = isR2L
-        // Orientation discovery can regroup the visible page while its image is still
-        // decoding. Preserve each cached holder's in-flight request across the one detach
-        // caused by this structural reparent; cancelling it here restarts READY loading and
-        // produces a one-time flash on the first and final spreads.
-        spreadPageHolderCache.values.forEach(PagerPageHolder::preserveLoadOnNextDetach)
-        preservingSpreadHoldersForProjectionChange = true
-        try {
-            notifyDataSetChanged()
-        } finally {
-            preservingSpreadHoldersForProjectionChange = false
-            spreadPageHolderCache.values.forEach(PagerPageHolder::clearPreservedLoadOnNextDetach)
-        }
+        // ViewPager may destroy obsolete frames after this method returns. Holder
+        // preservation therefore belongs in destroyView(), where we can distinguish
+        // frames invalidated by this projection change from ordinary off-screen recycling.
+        notifyDataSetChanged()
         return true
     }
 
@@ -214,10 +205,32 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             val holders = (0 until view.childCount).mapNotNull { index ->
                 view.getChildAt(index) as? PagerPageHolder
             }
+            val oldUnit = view.item as? SpreadAdapterItemMapper.Unit<*>
+            val invalidatedByProjectionChange = oldUnit != null &&
+                spreadProjection?.units?.none { candidate ->
+                    SpreadAdapterItemMapper.sameSourceIdentity(oldUnit, candidate)
+                } == true
+
+            // Only holders inside a frame invalidated by regrouping are retained.
+            // Mark them immediately before detaching: ViewPager can destroy frames
+            // asynchronously after setSpreadProjection() has already returned.
+            if (invalidatedByProjectionChange) {
+                holders.forEach { holder ->
+                    if (spreadPageHolderCache[holder.page] === holder &&
+                        items.any { it === holder.page }
+                    ) {
+                        holder.preserveLoadOnNextDetach()
+                    }
+                }
+            }
+
             view.detachPageHolders()
             view.clearBinding()
-            if (!preservingSpreadHoldersForProjectionChange) {
-                holders.forEach { holder ->
+            holders.forEach { holder ->
+                val keepForRegrouping = invalidatedByProjectionChange &&
+                    spreadPageHolderCache[holder.page] === holder &&
+                    items.any { it === holder.page }
+                if (!keepForRegrouping) {
                     if (spreadPageHolderCache[holder.page] === holder) {
                         spreadPageHolderCache.remove(holder.page)
                     }
