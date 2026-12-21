@@ -173,6 +173,29 @@ internal class WebtoonSpreadAdapter(
         pageHolderCache[second]?.setSpreadPending(false)
     }
 
+    /**
+     * A Spread row has one vertical extent. Match both cells to the taller image so
+     * the shorter column cannot expose a black band below its page.
+     */
+    fun synchronizePairHeight(page: ReaderPage) {
+        val unit = plan().units.firstOrNull { candidate ->
+            candidate.sourceIndices.any { index -> sourceItems().getOrNull(index) === page }
+        } ?: return
+        val pair = when (unit) {
+            is WebtoonSpreadPlan.Unit.Pair -> unit.first to unit.second
+            is WebtoonSpreadPlan.Unit.Pending -> unit.item as? ReaderPage to unit.partner as? ReaderPage
+            else -> return
+        }
+        val first = pair.first ?: return
+        val second = pair.second ?: return
+        val firstHeight = pageHolderCache[first]?.spreadLayoutHeight ?: return
+        val secondHeight = pageHolderCache[second]?.spreadLayoutHeight ?: return
+        if (firstHeight <= 0 || secondHeight <= 0) return
+        val rowHeight = maxOf(firstHeight, secondHeight)
+        pageHolderCache[first]?.setSpreadRowHeight(rowHeight)
+        pageHolderCache[second]?.setSpreadRowHeight(rowHeight)
+    }
+
     fun isPreservingHolders(): Boolean = preservingHoldersForProjectionRefresh
 
     fun beginProjectionRefresh() {
