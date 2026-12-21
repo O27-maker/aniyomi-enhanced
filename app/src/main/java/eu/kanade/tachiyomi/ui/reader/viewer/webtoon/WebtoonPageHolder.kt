@@ -105,6 +105,18 @@ class WebtoonPageHolder(
         progressContainer.isVisible = value || !spreadImageDecoded
     }
 
+    /** Apply the common height of a two-page Spread row without changing image fit. */
+    internal fun setSpreadRowHeight(height: Int) {
+        if (height <= 0) return
+        val params = itemView.layoutParams ?: return
+        if (params.height != height) {
+            params.height = height
+            itemView.layoutParams = params
+            itemView.requestLayout()
+            (itemView.parent as? ViewGroup)?.requestLayout()
+        }
+    }
+
     /** Update this row cell's measured height from the image's intrinsic aspect ratio. */
     internal fun setSpreadImageDimensions(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
@@ -132,6 +144,7 @@ class WebtoonPageHolder(
             itemView.requestLayout()
             (itemView.parent as? ViewGroup)?.requestLayout()
         }
+        page?.let(viewer::synchronizeSpreadPairHeight)
     }
 
     /**
