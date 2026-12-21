@@ -465,6 +465,12 @@ class WebtoonViewer(
         )
     }
 
+    /** Keep the two cells in a Spread row aligned to the taller decoded image. */
+    internal fun synchronizeSpreadPairHeight(page: ReaderPage) {
+        if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
+        spreadAdapter?.synchronizePairHeight(page)
+    }
+
     /** Called after a page image decodes; update only the affected projection row when possible. */
     internal fun onSpreadPageOrientationReady(page: ReaderPage, isPortrait: Boolean?) {
         if (config.dualPagePresentationMode != DualPagePresentationMode.SPREAD) return
