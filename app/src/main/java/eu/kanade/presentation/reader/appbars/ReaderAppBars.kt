@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -38,6 +38,8 @@ private val animationSpec = tween<IntOffset>(200)
 @Composable
 fun ReaderAppBars(
     visible: Boolean,
+    fullscreen: Boolean,
+
     mangaTitle: String?,
     chapterTitle: String?,
     navigateUp: () -> Unit,
@@ -70,6 +72,12 @@ fun ReaderAppBars(
         .surfaceColorAtElevation(3.dp)
         .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
 
+    val modifierWithInsetsPadding = if (fullscreen) {
+        Modifier.systemBarsPadding()
+    } else {
+        Modifier
+    }
+
     Column(
         modifier = Modifier.fillMaxHeight(),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -86,7 +94,7 @@ fun ReaderAppBars(
             ),
         ) {
             AppBar(
-                modifier = Modifier
+                modifier = modifierWithInsetsPadding
                     .background(backgroundColor)
                     .clickable(onClick = onClickTopAppBar),
                 backgroundColor = backgroundColor,
@@ -159,7 +167,7 @@ fun ReaderAppBars(
             ),
         ) {
             Column(
-                modifier = Modifier,
+                modifier = modifierWithInsetsPadding,
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
                 ChapterNavigator(
@@ -172,7 +180,7 @@ fun ReaderAppBars(
                     totalPages = totalPages,
                     onPageIndexChange = onPageIndexChange,
                 )
-                Column(modifier = Modifier.background(backgroundColor).navigationBarsPadding()) {
+                Column(modifier = Modifier.background(backgroundColor)) {
                     BottomReaderBar(
                         backgroundColor = backgroundColor,
                         readingMode = readingMode,
