@@ -14,6 +14,7 @@ import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View.LAYER_TYPE_HARDWARE
@@ -104,6 +105,8 @@ import java.io.ByteArrayOutputStream
 class ReaderActivity : BaseActivity() {
 
     companion object {
+        private const val APP_BAR_ANIMATION_GUARD_MS = 300L
+
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
                 putExtra("manga", mangaId)
@@ -129,6 +132,7 @@ class ReaderActivity : BaseActivity() {
     private var config: ReaderConfig? = null
 
     private var menuToggleToast: Toast? = null
+    private var menuVisibleSince = 0L
     private var readingModeToast: Toast? = null
     private val displayRefreshHost = DisplayRefreshHost()
 
@@ -506,11 +510,12 @@ class ReaderActivity : BaseActivity() {
      * Sets the visibility of the menu according to [visible].
      */
     private fun setMenuVisibility(visible: Boolean) {
-        // Avoid repeatedly publishing the same visibility state. Several viewer callbacks
-        // can arrive during a single gesture; redundant updates must not restart Compose
-        // app-bar transitions.
-        if (viewModel.state.value.menuVisible != visible) {
+        // Viewer callbacks can repeat while the app bars are animating. Only publish a
+        // real state change, and remember when the controls started appearing.
+        val wasVisible = viewModel.state.value.menuVisible
+        if (wasVisible != visible) {
             viewModel.showMenus(visible)
+            if (visible) menuVisibleSince = SystemClock.uptimeMillis()
         }
         if (visible) {
             windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
@@ -734,9 +739,11 @@ class ReaderActivity : BaseActivity() {
      * Called from the viewer to hide the menu.
      */
     fun hideMenu() {
-        if (viewModel.state.value.menuVisible) {
-            setMenuVisibility(false)
-        }
+        if (!viewModel.state.value.menuVisible) return
+        // A page-selection/scroll callback can arrive immediately after a tap that
+        // reveals the controls. Do not reverse the 200 ms entrance animation mid-flight.
+        if (SystemClock.uptimeMillis() - menuVisibleSince < APP_BAR_ANIMATION_GUARD_MS) return
+        setMenuVisibility(false)
     }
 
     /**
