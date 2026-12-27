@@ -378,7 +378,6 @@ class ReaderActivity : BaseActivity() {
             }
 
             val isHttpSource = viewModel.getSource() is HttpSource
-            val isFullscreen by readerPreferences.fullscreen().collectAsState()
             val flashOnPageChange by readerPreferences.flashOnPageChange().collectAsState()
 
             val colorOverlayEnabled by readerPreferences.colorFilter().collectAsState()
@@ -398,8 +397,6 @@ class ReaderActivity : BaseActivity() {
 
             ReaderAppBars(
                 visible = state.menuVisible,
-                fullscreen = isFullscreen,
-
                 mangaTitle = state.manga?.title,
                 chapterTitle = state.currentChapter?.chapter?.name,
                 navigateUp = onBackPressedDispatcher::onBackPressed,
@@ -509,7 +506,12 @@ class ReaderActivity : BaseActivity() {
      * Sets the visibility of the menu according to [visible].
      */
     private fun setMenuVisibility(visible: Boolean) {
-        viewModel.showMenus(visible)
+        // Avoid repeatedly publishing the same visibility state. Several viewer callbacks
+        // can arrive during a single gesture; redundant updates must not restart Compose
+        // app-bar transitions.
+        if (viewModel.state.value.menuVisible != visible) {
+            viewModel.showMenus(visible)
+        }
         if (visible) {
             windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
